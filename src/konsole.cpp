@@ -1,21 +1,30 @@
 #include "konsole.h"
 
 #include <Arduino.h>
+#include <emb_console.h>
+#include <emb_coredump.h>
+#include <emb_global_rev.h>
+#include <emb_log.h>
+#include <emb_mac.h>
+#include <emb_wifi.h>
+#include <emb_wifi_dialog.h>
+#include <emb_wifi_known.h>
 
 #include "anzeige.h"
 #include "bt_tastatur.h"
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
+#include "net.h"
 #include "uart_term.h"
 
 namespace {
 
 constexpr uint8_t STRG_KLAMMER = 0x1D;  // Strg-]
-char s_zeile[96];
-size_t s_len = 0;
-char s_letztes_ende = 0;
+char s_puffer[128];
+EmbConsoleLine s_zeile(s_puffer, sizeof(s_puffer));
 bool s_tastatur = false;
+bool s_wifi_menue = false;
 
 void zeileAus(const char *z, void *) {
   Serial.print(z);
@@ -57,6 +66,77 @@ void testbild() {
 void hilfeZeile(const char *befehl, const char *text) { Serial.printf("  %-22s # %s\r\n", befehl, text); }
 
 bool istWort(const char *a, const char *b) { return strcasecmp(a, b) == 0; }
+
+// ---- WLAN-Menue und -Dialog (emb_wifi_dialog.h) ---------------------------
+// "wifi" ist ein kleines Menue (Regel "Namenskollision: ein Befehl, kleines
+// Menue"). Solange Menue oder Dialog laufen, sind Eingaben KEINE Befehle.
+
+const char *dialogHauptnetz(void *, const char *ssid, const char *pass) {
+  const char *grund = nullptr;
+  if (!netZugangSpeichern(String(ssid), String(pass), &grund)) return grund;
+  Serial.print("Hauptnetz gespeichert. Board startet neu, um zu verbinden.\r\n");
+  Serial.flush();
+  delay(300);
+  ESP.restart();
+  return nullptr;
+}
+
+const char *dialogWeiterer(void *, const char *ssid, const char *pass) {
+  if (const char *problem = netPasswortProblem(String(pass))) return problem;
+  const EmbWifiKnownErgebnis e = netBekannte().hinzufuegen(ssid, pass);
+  if (e == EmbWifiKnownErgebnis::Neu || e == EmbWifiKnownErgebnis::Aktualisiert) {
+    netBekannteGeaendert();
+    return nullptr;
+  }
+  return embWifiKnownText(e);
+}
+
+EmbWifiDialog &wifiDialog() {
+  static EmbWifiDialogRueckrufe r;
+  r.ausgabe = embWifiDialogSerial;
+  r.hauptnetz = dialogHauptnetz;
+  r.weiterer = dialogWeiterer;
+  static EmbWifiDialog d(r);
+  return d;
+}
+
+void wifiMenue() {
+  Serial.print("\r\nWLAN einrichten:\r\n"
+               "  1  Netze suchen und Zugangsdaten eingeben (Haupt- oder weiteres Netz)\r\n"
+               "  2  WPS starten (Taste am Router druecken)\r\n"
+               "  3  gespeichertes Hauptnetz vergessen\r\n"
+               "  4  eigenen Hotspot starten (Captive Portal)\r\n"
+               "  5  Zugangsdaten eingeben OHNE Suche (Name bekannt/verstecktes Netz)\r\n"
+               "Auswahl (leer = abbrechen): ");
+  s_wifi_menue = true;
+}
+
+void wifiMenueZeile(const char *z) {
+  s_wifi_menue = false;
+  if (*z == 0) {
+    Serial.print("Abgebrochen.\r\n");
+  } else if (!strcmp(z, "1")) {
+    embWifiDialogScan(Serial, wifiDialog());
+    wifiDialog().start();
+  } else if (!strcmp(z, "2")) {
+    String fehler;
+    if (!netWpsStarten(fehler)) Serial.printf("WPS: nicht gestartet - %s\r\n", fehler.c_str());
+  } else if (!strcmp(z, "3")) {
+    netVergessen();
+    Serial.print("Gespeichertes Hauptnetz geloescht (weitere Accesspoints bleiben).\r\n");
+  } else if (!strcmp(z, "4")) {
+    if (netIstVerbunden())
+      Serial.print("Verbindung steht - der Hotspot startet erst, wenn sie fehlt.\r\n");
+    else
+      netHotspotStarten();
+  } else if (!strcmp(z, "5")) {
+    // Ohne Scan: der scheitert, solange ein Verbindungsversuch laeuft
+    wifiDialog().startOhneScan();
+  } else {
+    Serial.print("Bitte 1 bis 5 (leer = abbrechen): ");
+    s_wifi_menue = true;
+  }
+}
 
 void befehl(char *z) {
   // Wort und Argument trennen
@@ -154,12 +234,14 @@ void befehl(char *z) {
       anzeigeSeite(Seite::TERMINAL);
     else if (istWort(arg, "info"))
       anzeigeSeite(Seite::INFO);
+    else if (istWort(arg, "wlan"))
+      anzeigeSeite(Seite::WLAN);
     else if (istWort(arg, "stecker"))
       anzeigeSeite(Seite::STECKER);
     else if (*arg == 0)
       anzeigeSeiteWeiter(+1);
     else {
-      Serial.print("seite [terminal|info|stecker]\r\n");
+      Serial.print("seite [terminal|info|wlan|stecker]\r\n");
       return;
     }
     Serial.printf("Display zeigt: %s\r\n", anzeigeSeitenName(anzeigeSeite()));
@@ -197,6 +279,39 @@ void befehl(char *z) {
     char b[160];
     btStatusZeile(b, sizeof(b));
     Serial.printf("%s\r\n", b);
+  } else if (istWort(z, "wifi") || istWort(z, "w")) {
+    if (*arg == 0) {
+      wifiMenue();
+      return;
+    }
+    // "wifi [-h] <SSID> <Passwort>" in einer Zeile (emb_wlan_setzen.py).
+    // Die Zeile enthaelt das Passwort: sie wird nirgends protokolliert.
+    bool haupt = false;
+    if (strncmp(arg, "-h ", 3) == 0) {
+      haupt = true;
+      arg += 3;
+    }
+    if (const char *fehler = wifiDialog().einzeiler(arg, haupt)) {
+      Serial.printf("WLAN: %s\r\n", fehler);
+      Serial.print("wifi <SSID> <Passwort>      - Namen mit Leerzeichen in \"\"\r\n"
+                   "wifi -h <SSID> <Passwort>   - als Hauptnetz\r\n");
+    }
+  } else if (istWort(z, "netze") || istWort(z, "n")) {
+    String t;
+    embWifiKnownListeText(netBekannte(), t);
+    Serial.print(t);
+  } else if (istWort(z, "netzweg")) {
+    String t;
+    bool weg = false;
+    embWifiKnownLoeschenText(netBekannte(), atoi(arg), t, &weg);
+    Serial.print(t);
+    if (weg) netBekannteGeaendert();
+  } else if (istWort(z, "coredump")) {
+    static char b[1024];
+    embCoredumpText(b, sizeof(b));
+    Serial.print(b);
+  } else if (istWort(z, "coredumpweg")) {
+    Serial.print(embCoredumpLoeschen() ? "Core Dump geloescht.\r\n" : "Core Dump: nichts geloescht.\r\n");
   } else if (istWort(z, "neustart")) {
     Serial.print("Neustart ...\r\n");
     Serial.flush();
@@ -228,59 +343,96 @@ void konsoleHilfe() {
   hilfeZeile("bt vergessen", "alle gekoppelten Tastaturen loeschen");
   hilfeZeile("bt layout us", "Tastenbelegung de (Vorgabe) oder us, gespeichert");
   hilfeZeile("bt roh an", "Tastenberichte roh hier zeigen (Fehlersuche)");
-  hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, Stecker)");
+  hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, WLAN, Stecker)");
+  hilfeZeile("seite wlan", "Display: QR-Code zum WLAN, IP und Namen");
   hilfeZeile("seite stecker", "Display: Rueckseite mit allen Steckern zeigen");
+  hilfeZeile("wifi", "WLAN einrichten: Scan, WPS, vergessen, Hotspot");
+  hilfeZeile("wifi Netz Passwort", "weiteres Netz in einer Zeile (-h davor = Hauptnetz)");
+  hilfeZeile("netze", "gespeicherte weitere Netze (ohne Passwoerter)");
+  hilfeZeile("netzweg 2", "weiteres Netz Nr. 2 loeschen");
+  hilfeZeile("coredump", "Absturzbericht vom letzten Mal zeigen");
+  hilfeZeile("coredumpweg", "Absturzbericht loeschen");
   hilfeZeile("neustart", "ESP32 neu starten");
   Serial.print("\r\n");
 }
 
 void konsoleInfo() {
-  Serial.print("\r\n------------------------------------------------------------\r\n");
+  embConsoleInfoAnfang(Serial, FW_VERSION, __DATE__, embGlobalRev());
   infoZeilen(zeileAus, nullptr, false);
-  Serial.print("------------------------------------------------------------\r\n\r\n");
+  embMacZeile(Serial);
+  embConsoleInfoEnde(Serial);
 }
 
-void konsoleLoop() {
-  while (Serial.available() > 0) {
-    const int c = Serial.read();
-    if (c < 0) return;
+namespace {
 
-    if (s_tastatur) {
+// Eine Zeile von embConsolePoll(): Dialog und Menue bekommen sie ROH
+// (Leerzeichen am Rand koennen zum Passwort gehoeren).
+void konsolenZeile(const char *roh, size_t laenge, void *) {
+  if (wifiDialog().aktiv()) {
+    wifiDialog().zeile(roh);
+    return;
+  }
+  char z[sizeof(s_puffer)];
+  const size_t n = laenge < sizeof(z) - 1 ? laenge : sizeof(z) - 1;
+  memcpy(z, roh, n);
+  z[n] = 0;
+  // Leerzeichen am Rand weg
+  char *a = z;
+  while (*a == ' ') ++a;
+  for (char *e = a + strlen(a); e > a && e[-1] == ' ';) *--e = 0;
+  if (s_wifi_menue) {
+    wifiMenueZeile(a);
+    return;
+  }
+  befehl(a);
+}
+
+// Zeile laenger als der Puffer: nicht ausfuehren, Menue/Dialog beenden
+// (abbrechen(), NICHT zeile(""): leer heisst beim Passwort "offenes Netz").
+void konsolenZeileZuLang(const char *, size_t, size_t hoechstens, void *) {
+  s_zeile.wipe();
+  Serial.printf("Zeile laenger als %u Zeichen - verworfen, nichts ausgefuehrt.\r\n", (unsigned)hoechstens);
+  if (s_wifi_menue) {
+    s_wifi_menue = false;
+    Serial.print("WLAN-Menue abgebrochen.\r\n");
+  }
+  wifiDialog().abbrechen();
+}
+
+// Echo als '*', sobald ein WLAN-Passwort getippt wird
+bool echoVerdecken(const char *z, size_t n, void *) {
+  if (wifiDialog().aktiv()) return wifiDialog().fragtPasswort();
+  if (s_wifi_menue) return false;
+  size_t p = 0;
+  while (p < n && z[p] == ' ') p++;
+  if (n - p >= 5 && strncasecmp(z + p, "wifi ", 5) == 0)
+    p += 5;
+  else if (n - p >= 2 && strncasecmp(z + p, "w ", 2) == 0)
+    p += 2;
+  else
+    return false;
+  while (p < n && z[p] == ' ') p++;
+  if (n - p >= 3 && strncmp(z + p, "-h ", 3) == 0) p += 3;
+  const size_t ab = embWifiZeilePasswortAb(z + p, n - p);
+  return ab != (size_t)-1 && n - 1 >= p + ab;
+}
+
+}  // namespace
+
+void konsoleLoop() {
+  if (s_tastatur) {
+    while (Serial.available() > 0) {
+      const int c = Serial.read();
+      if (c < 0) return;
       if (c == STRG_KLAMMER) {
         s_tastatur = false;
         Serial.print("\r\nTastatur-Modus beendet\r\n");
-      } else {
-        const uint8_t b = (uint8_t)c;
-        uartSenden(&b, 1);
+        return;
       }
-      continue;
+      const uint8_t b = (uint8_t)c;
+      uartSenden(&b, 1);
     }
-
-    if (c == '\r' || c == '\n') {
-      // Zweite Haelfte eines CRLF/LFCR: ignorieren (am Zeichen entschieden)
-      if (s_letztes_ende != 0 && s_letztes_ende != c && s_len == 0) {
-        s_letztes_ende = 0;
-        continue;
-      }
-      s_letztes_ende = (char)c;
-      Serial.print("\r\n");
-      s_zeile[s_len] = 0;
-      befehl(s_zeile);
-      s_len = 0;
-      continue;
-    }
-    s_letztes_ende = 0;
-    if (c == 0x08 || c == 0x7F) {
-      if (s_len > 0) {
-        s_len--;
-        Serial.print("\b \b");
-      }
-      continue;
-    }
-    if (c < 0x20) continue;
-    if (s_len < sizeof(s_zeile) - 1) {
-      s_zeile[s_len++] = (char)c;
-      Serial.write((uint8_t)c);
-    }
+    return;
   }
+  embConsolePoll(Serial, s_zeile, konsolenZeile, nullptr, &Serial, konsolenZeileZuLang, echoVerdecken);
 }

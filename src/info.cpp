@@ -1,21 +1,14 @@
 #include "info.h"
 
 #include <Arduino.h>
+#include <emb_usb_status.h>
 
 #include "board_info.h"
 #include "bt_tastatur.h"
 #include "config.h"
 #include "einstellungen.h"
+#include "net.h"
 #include "uart_term.h"
-
-const char *infoUsbZustand() {
-#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
-  if (!HWCDC::isPlugged()) return "getrennt (andere Stromquelle)";
-  return HWCDC::isConnected() ? "am Rechner (Konsole offen)" : "angesteckt (nur Strom)";
-#else
-  return nullptr;  // USB-UART-Bruecke: nicht feststellbar, Zeile entfaellt
-#endif
-}
 
 void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   char z[160];
@@ -26,11 +19,27 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   snprintf(z, sizeof(z), "Terminal: VT100, %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(),
            g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
   aus(z, ctx);
-  aus("Netz: kein WLAN (diese Firmware benutzt kein WLAN)", ctx);
+  if (netIstVerbunden())
+    snprintf(z, sizeof(z), "WLAN: \"%s\", %d dBm, Kanal %d, IP %s", netSsid().c_str(), netRssi(), netKanal(),
+             netIp().c_str());
+  else if (netIstHotspot())
+    snprintf(z, sizeof(z), "WLAN: eigener Hotspot \"%s\"%s, IP %s", netSsid().c_str(),
+             netHotspotMitPasswort() ? " (mit Passwort)" : " (offen)", netIp().c_str());
+  else
+    snprintf(z, sizeof(z), "WLAN: nicht verbunden%s", netIstEingerichtet() ? " (Aufbau laeuft)" : ", nichts eingerichtet");
+  aus(z, ctx);
+  snprintf(z, sizeof(z), "Name (mDNS): %s", netHostname().c_str());
+  aus(z, ctx);
+  snprintf(z, sizeof(z), "Name (DNS): %s", netDnsStatus().c_str());
+  aus(z, ctx);
+  if (!kurz) {
+    snprintf(z, sizeof(z), "OTA: %s", netOtaMitPasswort() ? "mit Passwort, Port 3232" : "aus (kein Passwort beim Build)");
+    aus(z, ctx);
+  }
   btStatusZeile(z, sizeof(z));
   aus(z, ctx);
-  if (const char *usb = infoUsbZustand()) {
-    snprintf(z, sizeof(z), "USB: %s", usb);
+  if (embUsbBekannt()) {
+    snprintf(z, sizeof(z), "USB: %s", embUsbZustandText());
     aus(z, ctx);
   }
   const UartStatistik &u = uartStatistik();

@@ -6,10 +6,14 @@
 // Bibliothek gibt ihre Tabelle nicht heraus, und das Zeichnen ueber
 // drawChar() laesst zwischen Rahmenzeichen Luecken (siehe zelleZeichnen()).
 #include <font/glcdfont.h>
+#include <qrcode.h>
+
+#include <emb_text.h>
 
 #include "bt_tastatur.h"
 #include "config.h"
 #include "info.h"
+#include "net.h"
 #include "stecker_bild.h"
 
 namespace {
@@ -149,6 +153,81 @@ void infoZeichnen() {
   canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
 }
 
+// WLAN-Seite: QR-Code zum Verbinden mit dem Netz, in dem das Geraet gerade
+// ist (oder mit seinem Hotspot), daneben Name, IP und Adressen. Heller
+// Grund, weil Handykameras einen QR-Code auf Schwarz schlecht lesen.
+// Version 7 (45x45 Module) traegt bei ECC_LOW 154 Byte - genug fuer SSID
+// mit 32 und Passwort mit 63 Zeichen samt Maskierung.
+constexpr uint8_t QR_VERSION = 7;
+String s_wlan_stand;  // was zuletzt gezeichnet wurde
+
+String wlanStand() { return netSsid() + "|" + netIp() + "|" + netDnsStatus() + "|" + String(netIstHotspot()); }
+
+void wlanZeichnen() {
+  s_wlan_stand = wlanStand();
+  const uint16_t WEISS = PALETTE[15], SCHWARZ = PALETTE[0];
+  canvas->fillScreen(WEISS);
+  canvas->setTextColor(SCHWARZ);
+  canvas->setTextSize(1);
+  canvas->setCursor(8, 6);
+  canvas->print(FW_NAME " Ver: " FW_VERSION " (" __DATE__ ")");
+  const String ssid = netSsid();
+  const int textX = 300;
+  if (ssid.isEmpty()) {
+    canvas->setTextSize(2);
+    canvas->setCursor(10, 60);
+    canvas->print("Kein WLAN aktiv");
+    canvas->setTextSize(1);
+    canvas->setCursor(10, 100);
+    canvas->print(netIstEingerichtet() ? "Verbindungsaufbau laeuft; ohne Erfolg kommt nach" : "Nichts eingerichtet.");
+    canvas->setCursor(10, 112);
+    canvas->print(netIstEingerichtet() ? "einer Minute der eigene Hotspot." : "USB-Konsole: \"wifi\"");
+  } else {
+    const String pw = netQrPasswort();
+    const std::string text = embtext::wifiQrText(ssid.c_str(), pw.c_str());
+    QRCode qr;
+    uint8_t puffer[qrcode_getBufferSize(QR_VERSION)];
+    if (qrcode_initText(&qr, puffer, QR_VERSION, ECC_LOW, text.c_str()) == 0) {
+      const int m = 6, x0 = 10, y0 = 22;
+      for (uint8_t qy = 0; qy < qr.size; qy++)
+        for (uint8_t qx = 0; qx < qr.size; qx++)
+          if (qrcode_getModule(&qr, qx, qy)) canvas->fillRect(x0 + qx * m, y0 + qy * m, m, m, SCHWARZ);
+    } else {
+      canvas->setCursor(10, 60);
+      canvas->print("QR-Code fehlgeschlagen");
+    }
+    int y = 30;
+    auto zeile = [&](const char *t, uint8_t groesse) {
+      canvas->setTextSize(groesse);
+      canvas->setCursor(textX, y);
+      canvas->print(t);
+      y += 8 * groesse + 6;
+    };
+    zeile(netIstHotspot() ? "Eigener Hotspot:" : "Verbunden mit:", 1);
+    String kurz = ssid.length() > 14 ? ssid.substring(0, 13) + "~" : ssid;
+    zeile(kurz.c_str(), 2);
+    y += 6;
+    zeile("IP:", 1);
+    zeile(netIp().c_str(), 1);
+    y += 6;
+    zeile("Name (mDNS):", 1);
+    zeile(netHostname().c_str(), 1);
+    y += 6;
+    zeile("Name (DNS):", 1);
+    String dns = netDnsStatus();
+    if (dns.length() > 28) dns = dns.substring(0, 27) + "~";
+    zeile(dns.c_str(), 1);
+    y += 10;
+    zeile("QR-Code scannen", 1);
+    zeile("zum Verbinden", 1);
+    y += 6;
+    zeile(("Web: http://" + netIp()).c_str(), 1);
+  }
+  canvas->setTextColor(PALETTE[8]);
+  canvas->setCursor(8, LCD_HEIGHT - 12);
+  canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
+}
+
 // Board-Rueckseite mit allen Steckern aus stecker_bild.h
 void steckerZeichnen() {
   using namespace stecker;
@@ -243,6 +322,8 @@ const char *anzeigeSeitenName(Seite s) {
       return "Terminal";
     case Seite::INFO:
       return "Info";
+    case Seite::WLAN:
+      return "WLAN (QR-Code)";
     case Seite::STECKER:
       return "Stecker (Rueckseite)";
     default:
@@ -262,6 +343,19 @@ void anzeigeZeichnen(vt::Terminal &t) {
       s_letzter_flush = jetzt;
       s_seite_gezeichnet = true;
     }
+    return;
+  }
+  if (s_seite == Seite::WLAN) {
+    // Neu zeichnen nur, wenn sich Netz, IP oder Name geaendert haben
+    // (QR-Code und weisse Flaeche kosten einen vollen Flush).
+    static uint32_t pruef = 0;
+    if (!s_seite_gezeichnet || (jetzt - pruef >= 2000 && wlanStand() != s_wlan_stand)) {
+      wlanZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_seite_gezeichnet = true;
+    }
+    if (jetzt - pruef >= 2000) pruef = jetzt;
     return;
   }
   if (s_seite == Seite::STECKER) {

@@ -137,3 +137,51 @@ Verifikation:
 - NICHT geprueft: alles mit Funk -- es lag keine BLE-Tastatur vor
   (PRUEFLISTE 2).
 
+
+============================================================
+2026-12-13 20:03
+============================================================
+ESP-VT100 0.4.0: WLAN, OTA, Weboberflaeche, JSON-API und USB-Konsole aus global
+
+Prompt: "vt100 soll wlan und ota und USB Seriell bedienung bekommen. EINfach
+alles sinnvolle aus global"
+
+Damit faellt die bisherige Entscheidung "eigenstaendig, kein WLAN" (CLAUDE.md
+und README angepasst). Eingebunden aus ~/bin/claude/esp/global (als
+symlink-lib_deps, lib_compat_mode = strict), Vorlage MultiIO-UNO-Demo-Board:
+- src/net.cpp: emb_wifi_betrieb (Aufbau im Hintergrund, staerkstes bekanntes
+  Netz), Hauptnetz im NVS plus bis zu 5 weitere Accesspoints
+  (emb_wifi_known), Hotspot esp-vt100-XXXX mit Captive Portal (emb_portal,
+  sofort ohne Zugangsdaten, sonst nach 60 s), WPS (emb_wps), mDNS
+  esp-vt100.local, Reverse-DNS (emb_dnsrev), OTA mit Passwort (emb_ota).
+  Keine WLAN-Zugangsdaten im Abbild (custom_wifi_secrets = no).
+- src/web.cpp: /, /info (mit emb_pins/emb_sysinfo), /bildschirm(.txt),
+  Formular "senden", /wifi (emb_wifi_page, Scan, WPS, weitere APs),
+  /update (emb_webupdate, immer mit Passwort), /ringlog + /api/log
+  (emb_log_web), /api/v1 (emb_api_web: 14 Werte, 6 Aktionen); Zugang und
+  CSRF ueber emb_web_auth/emb_web_zugang.
+- src/konsole.cpp: Zeilen ueber emb_console (Echo, zu lange Zeilen
+  verworfen), WLAN-Menue "wifi" (Scan + Dialog, WPS, vergessen, Hotspot,
+  ohne Scan), Einzeiler "wifi [-h] <SSID> <Passwort>" (Echo als '*'),
+  netze/netzweg, coredump/coredumpweg; info mit emb_console-Trennern,
+  Bibliotheksstand und MAC-Zeile. "tastatur" bleibt.
+- Display: neue Seite WLAN (QR-Code Version 7 auf weissem Grund, Netz, IP,
+  mDNS- und DNS-Name); Info-Seite und "info" zeigen WLAN, mDNS, DNS, OTA.
+- USB-Zustand jetzt aus emb_usb_status statt eigener Abfrage; Pintabelle
+  im Format von emb_pins.h (fuer /info und /api/v1/state).
+- platformio.ini: [env] mit emb_global_rev/emb_inject_secrets
+  (Praefix ESP_VT100), Umgebung jc3248w535c_ota (espota an
+  esp-vt100.local, emb_ota_upload.py); tools/project_id.conf um die
+  WLAN-Schluessel fuer flash.sh --wlan ergaenzt.
+
+Beim Bauen meldete emb_inject_secrets.py die drei Passwortdateien unter
+~/bin/claude/config/esp-flash/ als 666; nach der Regel sofort auf 600
+gesetzt (Cygwin-chmod, per stat nachgesehen).
+
+Verifikation:
+- pio.sh run -e jc3248w535c: ohne Warnungen; RAM 28,1 % (92012 Byte),
+  Flash 1262453 Byte (19,3 % der 6,25-MB-App-Partition).
+- test/host/run.sh: 125 Pruefungen, 0 Fehler.
+- NICHT geprueft: alles am Board - das Kangoo-Display war nicht
+  angesteckt (am USB nur ein fremdes Board, MAC 0c:4e:a0:68:d6:bc, nicht
+  geflasht). PRUEFLISTE 4.

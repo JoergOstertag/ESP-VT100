@@ -10,6 +10,3 @@ extern vt::Terminal g_term;
 // Chipdetails, die dort keinen Platz haben).
 typedef void (*InfoAusgabe)(const char *zeile, void *ctx);
 void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz);
-
-// "angesteckt (nur Strom)", "am Rechner (Konsole offen)", "getrennt ..."
-const char *infoUsbZustand();

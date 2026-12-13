@@ -1,7 +1,13 @@
 // ESP-VT100: VT100-Terminal auf dem JC3248W535C. Was am UART-Stecker
 // ankommt, wird dargestellt; Antworten des Terminals (DA, Cursorposition)
-// gehen auf demselben UART zurueck. Bedienung ueber die USB-Konsole.
+// gehen auf demselben UART zurueck. Bedienung ueber USB-Konsole,
+// BLE-Tastatur und Weboberflaeche (WLAN, OTA).
 #include <Arduino.h>
+#include <emb_coredump.h>
+#include <emb_dnsrev.h>
+#include <emb_log.h>
+#include <emb_ota.h>
+#include <emb_sysinfo.h>
 
 #include "anzeige.h"
 #include "board_info.h"
@@ -10,8 +16,10 @@
 #include "einstellungen.h"
 #include "info.h"
 #include "konsole.h"
+#include "net.h"
 #include "touch.h"
 #include "uart_term.h"
+#include "web.h"
 
 vt::Terminal g_term;
 
@@ -44,11 +52,16 @@ void setup() {
   touchInit();
   uartStart();
   btInit();
+  embSysInfoBegin();
+  netBegin();
+  webBegin();
+  if (embCoredumpVorhanden()) Serial.print("Absturzbericht vom letzten Lauf liegt vor: \"coredump\"\r\n");
+  logPrintf("Start %s %s", FW_NAME, FW_VERSION);
 
   char kopf[256];
   snprintf(kopf, sizeof(kopf),
            "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n"
+           "Wischen: Info-, WLAN- und Steckerseite. USB-Konsole \"help\", Web http://" GERAETE_NAME ".local\r\n"
            "BLE-Tastatur: Info-Seite, Knopf \"Tastatur koppeln\".\r\n\r\n",
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
@@ -60,6 +73,12 @@ void setup() {
 
 void loop() {
   konsoleLoop();
+  netLoop();
+  // Waehrend eines OTA-Uploads nur das Noetigste: kein Bildaufbau, der den
+  // Flash-Schreiber ausbremst.
+  if (netOtaLaeuft()) return;
+  webLoop();
+  dnsReverseRefreshIfNeeded();
   // Hoechstens 4 KB je Runde, damit Konsole, Touch und Bildaufbau
   // auch bei Dauerempfang drankommen.
   uartPumpe(g_term, 4096);

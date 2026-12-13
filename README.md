@@ -7,9 +7,11 @@ VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
 80x24 Zeichen dargestellt. Antworten des Terminals (Geraetekennung,
 Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
-USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
+USB-Konsole oder die Weboberflaeche (`http://esp-vt100.local`); per
+Wischen zeigt das Display eine Info-Seite, einen QR-Code zum WLAN und eine
 Zeichnung der Rueckseite mit allen Steckern. Eingeben laesst sich ueber
-eine Bluetooth-LE-Tastatur oder die Tastatur des USB-Rechners.
+eine Bluetooth-LE-Tastatur, die Tastatur des USB-Rechners oder ein
+Formular der Weboberflaeche. Neue Firmware kommt per OTA oder im Browser.
 
 ## Anschluss
 
@@ -103,7 +105,14 @@ bt koppeln              # 60 s Kopplungsmodus fuer eine neue BLE-Tastatur
 bt vergessen            # alle gekoppelten Tastaturen loeschen
 bt layout us            # Tastenbelegung de (Vorgabe) oder us
 bt roh an               # Tastenberichte roh auf der Konsole (Fehlersuche)
-seite                   # Display: naechste Seite (Terminal, Info, Stecker)
+wifi                    # WLAN-Menue: Scan + Eingabe, WPS, vergessen, Hotspot
+wifi Gast geheim123     # weiteres Netz in einer Zeile (-h davor = Hauptnetz)
+netze                   # gespeicherte weitere Netze (ohne Passwoerter)
+netzweg 2               # weiteres Netz Nr. 2 loeschen
+coredump                # Absturzbericht vom letzten Lauf
+coredumpweg             # Absturzbericht loeschen
+seite                   # Display: naechste Seite (Terminal, Info, WLAN, Stecker)
+seite wlan              # Display: QR-Code zum WLAN, IP und Namen
 seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
@@ -114,8 +123,10 @@ im NVS und ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
 
-Auf dem Display gibt es drei Seiten: Terminal, Info (Firmware-Stand,
-Board, Einstellungen, USB-Zustand, Zaehler, Pinbelegung) und Stecker
+Auf dem Display gibt es vier Seiten: Terminal, Info (Firmware-Stand,
+Board, Einstellungen, WLAN mit IP, mDNS- und DNS-Namen, USB-Zustand,
+Zaehler, Pinbelegung), WLAN (QR-Code zum Verbinden mit dem Netz des
+Geraets bzw. seinem Hotspot, daneben IP und Namen) und Stecker
 (Rueckseite mit allen Anschluessen, siehe oben). Wischen nach links zeigt
 die naechste, nach rechts die vorige Seite; die BOOT-Taste schaltet weiter.
 Antippen springt vom Terminal zur Info-Seite und von jeder anderen Seite
@@ -192,35 +203,69 @@ Nicht unterstuetzte Sequenzen zaehlt `info` mit der zuletzt gesehenen.
 Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
 `stty rows 24 cols 80`.
 
-## Umfang
+## WLAN, Weboberflaeche und OTA
 
-Die Firmware benutzt kein WLAN; deshalb gibt es weder OTA-Update noch
-Weboberflaeche noch JSON-API. Geflasht wird per USB. Bluetooth LE dient
-nur der Tastatur; das Board ist dabei die Zentrale und wirbt nicht selbst.
+WLAN-Zugangsdaten stehen nicht in der Firmware. Es gibt drei Wege ins Netz:
 
-Sie haengt nicht an der gemeinsamen Bibliothek unter
-`~/bin/claude/esp/global` und baut deshalb auch ausserhalb dieser
-Arbeitsumgebung mit einer normalen PlatformIO-Installation.
+- USB-Konsole: `wifi` sucht Netze, zeigt sie nummeriert und fragt Netz und
+  Passwort ab (das Passwort erscheint als `*`).
+- Eigener Hotspot `esp-vt100-XXXX` mit Captive Portal: ohne Zugangsdaten
+  sofort, sonst nach einer Minute ohne Verbindung. Das Handy zeigt die
+  Einrichtungsseite `/wifi` von selbst.
+- WPS: `wifi`, Punkt 2, oder der Knopf auf `/wifi`, dann die WPS-Taste am
+  Router.
+
+Neben dem Hauptnetz lassen sich bis zu fuenf weitere Accesspoints
+speichern (`/wifi`, `wifi <Netz> <Passwort>`). Verbunden wird mit dem
+staerksten bekannten Netz.
+
+Seiten (Zugang: im verbundenen WLAN offen; ueber den Hotspot offen, solange
+nichts eingerichtet ist, sonst Benutzer `admin` und das Web-Passwort):
+
+| Pfad              | Inhalt                                                 |
+|-------------------|--------------------------------------------------------|
+| `/`               | Zustand, Formular "Text + CR an die Gegenstelle"       |
+| `/info`           | Beschreibung, Geraetedaten, Pinbelegung, Systemwerte   |
+| `/bildschirm`     | aktueller Terminalinhalt (`/bildschirm.txt` als Text)  |
+| `/wifi`           | WLAN einrichten, Scan, WPS, weitere Accesspoints       |
+| `/update`         | Firmware im Browser hochladen (immer mit Passwort)     |
+| `/ringlog`        | Betriebsmeldungen seit dem Start (`/api/log` als JSON) |
+| `/api/v1/state`   | JSON: Werte, Aktionen, Pinbelegung                     |
+| `/api/v1/do`      | POST: senden, reset, koppeln, hotspot, wps, neustart   |
+
+OTA: `pio.sh run -e jc3248w535c_ota -t upload` an `esp-vt100.local`,
+Port 3232, mit Passwort. Der erste Flash geht immer per USB; erst die
+Firmware ab 0.4.0 bringt WLAN und OTA mit.
+
+Bluetooth LE dient nur der Tastatur; das Board ist dabei die Zentrale und
+wirbt nicht selbst. WLAN und BLE teilen sich das Funkteil des ESP32-S3.
 
 ## Bauen und flashen
 
+Die Firmware baut nur mit der gemeinsamen Bibliothek
+`~/bin/claude/esp/global` (WLAN, OTA, Web, API, Konsole) und deren
+Build-Skripten. `emb_inject_secrets.py` setzt beim Bauen das OTA-, Web- und
+API-Passwort aus `~/bin/claude/config/esp-flash/` ein (in
+`.pio/build/*/esp_vt100_secrets.h`, nie im Repository); fehlt eines, ist
+der jeweilige Weg gesperrt.
+
 ```
-pio run -e jc3248w535c                 # uebersetzen
-pio run -e jc3248w535c -t upload       # per USB flashen
-pio device monitor -b 115200           # Konsole
-test/host/run.sh                       # Host-Tests: Terminal, Tasten, doc/stecker.svg
-test/host/run.sh --svg                 # doc/stecker.svg neu erzeugen
+pio.sh run -e jc3248w535c                  # uebersetzen
+flash.sh -e jc3248w535c                    # per USB flashen (prueft den Port)
+pio.sh run -e jc3248w535c_ota -t upload    # per OTA flashen
+pio.sh device monitor -b 115200            # Konsole
+test/host/run.sh                           # Host-Tests: Terminal, Tasten, doc/stecker.svg
+test/host/run.sh --svg                     # doc/stecker.svg neu erzeugen
 ```
 
-In der eigenen Arbeitsumgebung statt `pio` den Wrapper `pio.sh` benutzen
-(setzt `PLATFORMIO_CORE_DIR`), zum Flashen `flash.sh -e jc3248w535c`
-(prueft vorher, welches Projekt am Port haengt; Kennung in
-`tools/project_id.conf`). Unter Windows laeuft `test/host/run.sh` in
-Cygwin oder Git Bash mit g++.
+`pio.sh` setzt `PLATFORMIO_CORE_DIR`; `flash.sh` prueft vorher, welches
+Projekt am Port haengt (Kennung in `tools/project_id.conf`). Unter Windows
+laeuft `test/host/run.sh` in Cygwin oder Git Bash mit g++.
 
 Plattform `espressif32@6.12.0` (Arduino-Kern 2.0.17),
 `GFX Library for Arduino` exakt 1.6.0 (neuere Fassungen initialisieren
-AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0.
+AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0,
+`QRCode` 0.0.1 (ricmoo).
 
 ## Aufbau
 
@@ -229,7 +274,9 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0.
 | `src/vt100.{h,cpp}`     | Terminalmodell und Parser, Arduino-frei            |
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
-| `src/konsole.cpp`       | USB-Konsole, Testbild, Tastatur-Modus              |
+| `src/konsole.cpp`       | USB-Konsole, WLAN-Menue, Testbild, Tastatur-Modus  |
+| `src/net.cpp`           | WLAN, Hotspot, WPS, mDNS, Reverse-DNS, OTA         |
+| `src/web.cpp`           | Weboberflaeche, /update, JSON-API /api/v1          |
 | `src/bt_tastatur.cpp`   | BLE-Tastatur: Suchen, Koppeln, Berichte (NimBLE)   |
 | `src/tasten.{h,cpp}`    | HID-Tastencode -> VT100-Folge, DE/US, Arduino-frei |
 | `src/touch.cpp`         | Tippen/Wischen (AXS15231B-Touch), BOOT-Taste       |

@@ -9,7 +9,7 @@
 #include "vt100.h"
 
 // Reihenfolge = Reihenfolge beim Wischen nach links
-enum class Seite : uint8_t { TERMINAL, INFO, STECKER, ANZAHL };
+enum class Seite : uint8_t { TERMINAL, INFO, WLAN, STECKER, ANZAHL };
 
 void anzeigeInit(uint8_t helligkeit_prozent);
 void anzeigeHelligkeit(uint8_t prozent);

@@ -8,6 +8,7 @@ PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
+4. WLAN/OTA/Web (0.4.0) - gebaut, noch nie geflasht; erster Flash per USB
 
 Letzter Security-Scan: (noch keiner)
 Letzter Logik-Check: (noch keiner)
@@ -65,3 +66,18 @@ Hardware: JC3248W535C am Rechner
       gekoppelt -- getrennt"; dann CONFIG_BT_NIMBLE_HOST_BASED_PRIVACY
       pruefen.
     - Fremde Tastatur ausserhalb des Kopplungsmodus: muss abgewiesen werden.
+
+[ ] 4. WLAN, OTA, Weboberflaeche (0.4.0)
+    Gebaut am 2026-12-13, Board war nicht angesteckt. Pruefen:
+    - Erster Flash per USB (flash.sh -e jc3248w535c, Kangoo-Display-2,
+      MAC 28:84:85:54:82:BC); danach Startmeldung und "info".
+    - Ohne Zugangsdaten: Hotspot esp-vt100-XXXX erscheint, Captive Portal
+      oeffnet /wifi auf dem Handy; Speichern -> Neustart -> verbunden.
+    - Konsole "wifi": Scan-Liste, Passwort als '*', Hauptnetz speichern.
+    - IP, mDNS esp-vt100.local und Reverse-DNS-Name in "info", auf der
+      Info- und WLAN-Seite; QR-Code der WLAN-Seite mit dem Handy scannen.
+    - Weboberflaeche: /, /info, /bildschirm, "senden", /ringlog,
+      /api/v1/state; /update mit Passwort.
+    - OTA: pio.sh run -e jc3248w535c_ota -t upload.
+    - WLAN und BLE-Tastatur gleichzeitig (gemeinsames Funkteil): Tasten
+      kommen ohne Aussetzer, WLAN bleibt verbunden.
