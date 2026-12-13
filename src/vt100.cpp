@@ -117,6 +117,8 @@ void Terminal::reset() {
   cursor_an_ = true;
   einfuegen_ = false;
   lnm_ = false;
+  cursor_anw_ = false;
+  block_anw_ = false;
   scr_invers_ = false;
   g0_ = g1_ = 'B';
   gl_g1_ = false;
@@ -538,8 +540,12 @@ void Terminal::escEnde(uint8_t b) {
     case 'Z':
       antworte("\x1b[?1;2c");
       break;
-    case '=':  // DECKPAM / DECKPNM: Tastatur gehoert der Gegenstelle
-    case '>':
+    case '=':  // DECKPAM: Ziffernblock sendet Anwendungsfolgen (fuer die BLE-Tastatur)
+      block_anw_ = true;
+      break;
+    case '>':  // DECKPNM
+      block_anw_ = false;
+      break;
     case '\\':  // ST ohne String
       break;
     default:
@@ -776,7 +782,9 @@ void Terminal::csiEnde(uint8_t b) {
 void Terminal::modus(bool setzen) {
   for (int i = 0; i < (nparams_ > 0 ? nparams_ : 1); ++i) {
     switch (params_[i]) {
-      case 1:   // DECCKM: Cursortasten -- die sendet die Gegenseite
+      case 1:  // DECCKM: Cursortasten senden ESC O statt ESC [ (BLE-Tastatur)
+        cursor_anw_ = setzen;
+        break;
       case 2:   // DECANM
       case 4:   // DECSCLM (weiches Rollen)
       case 8:   // DECARM

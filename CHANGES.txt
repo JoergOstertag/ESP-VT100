@@ -92,3 +92,48 @@ Verifikation:
   Stecker (Rueckseite)", "seite xyz" -> Hinweis.
 - Nicht geprueft: das Bild am Display und die Wischgesten (niemand hat
   hingesehen) -- TODO 1.
+
+============================================================
+2026-12-13 19:45
+============================================================
+0.3.0: Bluetooth-LE-Tastatur als Eingabe (Koppeln per Knopf auf der Info-Seite).
+
+Prompt: "wie verbinde ich eine BT Tastatur" -- Rueckfrage "Soll ich die
+BLE-Tastatur in ESP-VT100 einbauen ...?", Antwort: "Ja, einbauen"
+
+Der ESP32-S3 kann nur Bluetooth LE; unterstuetzt werden also
+HID-over-GATT-Tastaturen.
+
+- src/bt_tastatur.cpp (neu, NimBLE-Arduino 2.6.0): eigener Task sucht,
+  koppelt (Passkey Entry: Board zeigt den PIN, Tastatur tippt ihn; MITM +
+  Secure Connections, Bonding) und verbindet. Bevorzugt das Boot-Protokoll,
+  sonst 8-Byte-Input-Reports. Berichte gehen ueber eine Queue nach loop().
+  Feststell/Num setzen die LEDs der Tastatur.
+  Sicherheit: neue Tastaturen nur im Kopplungsmodus (60 s, Knopf oder
+  "bt koppeln"); sonst wird eine Gegenstelle mit nicht gekoppelter
+  Identitaetsadresse vor der Verschluesselung getrennt und ihre Adresse
+  gemerkt. Ohne Kopplung sucht das Board nicht (Funk still). Namen fremder
+  Geraete werden vor der Ausgabe auf druckbares ASCII gefiltert.
+- src/tasten.{h,cpp} (neu, Arduino-frei): HID-Usage -> Bytefolge wie xterm,
+  Belegung DE (Vorgabe) und US, AltGr, Umlaute als UTF-8/Latin-1, Strg/Alt,
+  xterm-Modifier fuer Pfeile/F-Tasten, Ziffernblock mit/ohne Num-Lock,
+  Tastenwiederholung 500/33 ms.
+- src/vt100: DECCKM (?1), DECKPAM/DECKPNM (ESC = / ESC >) und LNM werden
+  jetzt gemerkt (vorher ueberlesen), damit die Tastatur die passenden
+  Folgen sendet.
+- Info-Seite: Zeile "Tastatur (BLE): ...", Knopf "Tastatur koppeln",
+  PIN gross. Touch liefert den Ort des Tippens (touchTippOrt()).
+- Konsole: bt, bt koppeln, bt vergessen, bt layout de|us (NVS), bt roh an|aus.
+- README: Abschnitt "Bluetooth-Tastatur"; TODO 2 (Tastatur am Geraet) ist
+  damit entschieden und gebaut, die Pruefung am Geraet steht als
+  PRUEFLISTE 2.
+
+Verifikation:
+- test/host/run.sh (Cygwin-g++, joergo): 125 Pruefungen, 0 Fehler (neu:
+  Modi im Terminal, Tasten DE/US, Steuerfolgen, Berichte/Wiederholung/
+  Rollover/Feststell).
+- pio run -e jc3248w535c: ohne Warnungen; Flash 643181 Byte (9,8 %),
+  RAM 17,5 %.
+- NICHT geprueft: alles mit Funk -- es lag keine BLE-Tastatur vor
+  (PRUEFLISTE 2).
+

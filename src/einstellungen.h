@@ -9,6 +9,7 @@ struct Einstellungen {
   uint8_t zeilen;  // 10..40
   bool utf8;
   uint8_t helligkeit;  // Prozent
+  bool layout_us;      // BLE-Tastatur: US-Belegung statt deutscher
 };
 
 extern Einstellungen g_einst;

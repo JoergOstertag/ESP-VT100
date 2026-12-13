@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "anzeige.h"
+#include "bt_tastatur.h"
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
@@ -162,6 +163,40 @@ void befehl(char *z) {
       return;
     }
     Serial.printf("Display zeigt: %s\r\n", anzeigeSeitenName(anzeigeSeite()));
+  } else if (istWort(z, "bt")) {
+    // Unterbefehl und Wert trennen
+    char *wert = strchr(arg, ' ');
+    if (wert) {
+      *wert++ = 0;
+      while (*wert == ' ') ++wert;
+    } else {
+      wert = arg + strlen(arg);
+    }
+    if (istWort(arg, "koppeln")) {
+      btKoppeln();
+    } else if (istWort(arg, "vergessen")) {
+      btVergessen();
+      Serial.print("Kopplungen werden geloescht\r\n");
+      return;
+    } else if (istWort(arg, "layout")) {
+      if (istWort(wert, "de") || istWort(wert, "us")) {
+        g_einst.layout_us = istWort(wert, "us");
+        einstellungenSpeichern();
+      } else if (*wert) {
+        Serial.print("bt layout de|us\r\n");
+        return;
+      }
+    } else if (istWort(arg, "roh")) {
+      if (istWort(wert, "an") || istWort(wert, "aus")) btRoh(istWort(wert, "an"));
+      Serial.printf("Rohe Tastenberichte: %s\r\n", btRohAktiv() ? "an" : "aus");
+      return;
+    } else if (*arg) {
+      Serial.print("bt [koppeln|vergessen|layout de|us|roh an|aus]\r\n");
+      return;
+    }
+    char b[160];
+    btStatusZeile(b, sizeof(b));
+    Serial.printf("%s\r\n", b);
   } else if (istWort(z, "neustart")) {
     Serial.print("Neustart ...\r\n");
     Serial.flush();
@@ -188,6 +223,11 @@ void konsoleHilfe() {
   hilfeZeile("senden ls -l", "Text + CR an die Terminal-Schnittstelle senden");
   hilfeZeile("tastatur", "Tastatur an die Schnittstelle, Strg-] beendet");
   hilfeZeile("mitlesen an", "empfangene Bytes lesbar hier mitschreiben");
+  hilfeZeile("bt", "BLE-Tastatur: Zustand, Zahl der Kopplungen, Belegung");
+  hilfeZeile("bt koppeln", "60 s Kopplungsmodus fuer eine neue BLE-Tastatur");
+  hilfeZeile("bt vergessen", "alle gekoppelten Tastaturen loeschen");
+  hilfeZeile("bt layout us", "Tastenbelegung de (Vorgabe) oder us, gespeichert");
+  hilfeZeile("bt roh an", "Tastenberichte roh hier zeigen (Fehlersuche)");
   hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, Stecker)");
   hilfeZeile("seite stecker", "Display: Rueckseite mit allen Steckern zeigen");
   hilfeZeile("neustart", "ESP32 neu starten");

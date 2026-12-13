@@ -5,6 +5,7 @@
 
 #include "anzeige.h"
 #include "board_info.h"
+#include "bt_tastatur.h"
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
@@ -42,11 +43,13 @@ void setup() {
   anzeigeInit(g_einst.helligkeit);
   touchInit();
   uartStart();
+  btInit();
 
-  char kopf[160];
+  char kopf[256];
   snprintf(kopf, sizeof(kopf),
            "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n\r\n",
+           "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n"
+           "BLE-Tastatur: Info-Seite, Knopf \"Tastatur koppeln\".\r\n\r\n",
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
   g_term.feed(kopf);
@@ -60,9 +63,11 @@ void loop() {
   // Hoechstens 4 KB je Runde, damit Konsole, Touch und Bildaufbau
   // auch bei Dauerempfang drankommen.
   uartPumpe(g_term, 4096);
+  btLoop(g_term);
   // Wischen nach links = naechste Seite (Terminal -> Info -> Stecker),
   // nach rechts = vorige; Antippen: vom Terminal zur Info-Seite, von jeder
-  // anderen Seite zurueck zum Terminal; BOOT-Taste = naechste Seite.
+  // anderen Seite zurueck zum Terminal -- ausser auf dem Knopf "Tastatur
+  // koppeln" der Info-Seite; BOOT-Taste = naechste Seite.
   switch (touchEreignis()) {
     case TouchEreignis::WISCH_LINKS:
     case TouchEreignis::TASTE:
@@ -71,9 +76,15 @@ void loop() {
     case TouchEreignis::WISCH_RECHTS:
       anzeigeSeiteWeiter(-1);
       break;
-    case TouchEreignis::TIPPEN:
-      anzeigeSeite(anzeigeSeite() == Seite::TERMINAL ? Seite::INFO : Seite::TERMINAL);
+    case TouchEreignis::TIPPEN: {
+      int16_t x, y;
+      touchTippOrt(x, y);
+      if (anzeigeKoppelnKnopf(x, y))
+        btKoppeln();
+      else
+        anzeigeSeite(anzeigeSeite() == Seite::TERMINAL ? Seite::INFO : Seite::TERMINAL);
       break;
+    }
     default:
       break;
   }

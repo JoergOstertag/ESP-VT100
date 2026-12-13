@@ -54,6 +54,11 @@ void touchInit() {
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
 }
 
+void touchTippOrt(int16_t &x, int16_t &y) {
+  x = s_start_x;
+  y = s_start_y;
+}
+
 TouchEreignis touchEreignis() {
   const uint32_t jetzt = millis();
   if (jetzt - s_letzte_abfrage < TOUCH_POLL_MS) return TouchEreignis::NICHTS;

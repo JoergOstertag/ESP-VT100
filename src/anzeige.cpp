@@ -7,6 +7,7 @@
 // drawChar() laesst zwischen Rahmenzeichen Luecken (siehe zelleZeichnen()).
 #include <font/glcdfont.h>
 
+#include "bt_tastatur.h"
 #include "config.h"
 #include "info.h"
 #include "stecker_bild.h"
@@ -110,6 +111,9 @@ void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
   }
 }
 
+// Knopf "Tastatur koppeln" auf der Info-Seite (unten rechts, unter den Zeilen)
+constexpr int KNOPF_X = 300, KNOPF_Y = 250, KNOPF_B = 172, KNOPF_H = 40;
+
 void infoZeile(const char *zeile, void *ctx) {
   int *y = static_cast<int *>(ctx);
   canvas->setCursor(4, *y);
@@ -123,6 +127,23 @@ void infoZeichnen() {
   canvas->setTextColor(PALETTE[14]);
   int y = 4;
   infoZeilen(infoZeile, &y, true);
+  // Kopplungs-PIN gross, damit man ihn von der Tastatur aus lesen kann
+  if (const uint32_t pin = btPasskey()) {
+    char b[24];
+    snprintf(b, sizeof(b), "PIN %06lu", (unsigned long)pin);
+    canvas->setTextSize(4);
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(8, KNOPF_Y);
+    canvas->print(b);
+    canvas->setTextSize(1);
+    canvas->setCursor(8, KNOPF_Y + 36);
+    canvas->print("an der Tastatur tippen, dann Enter");
+  }
+  const bool koppelt = btZustand() == BtZustand::KOPPELN || btZustand() == BtZustand::VERBINDET;
+  canvas->fillRoundRect(KNOPF_X, KNOPF_Y, KNOPF_B, KNOPF_H, 6, koppelt ? PALETTE[3] : PALETTE[4]);
+  canvas->setTextColor(PALETTE[15]);
+  canvas->setCursor(KNOPF_X + 12, KNOPF_Y + 16);
+  canvas->print(koppelt ? "Kopplung laeuft ..." : "Tastatur koppeln");
   canvas->setTextColor(PALETTE[11]);
   canvas->setCursor(4, LCD_HEIGHT - 12);
   canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
@@ -204,6 +225,12 @@ void anzeigeSeite(Seite s) {
 }
 
 Seite anzeigeSeite() { return s_seite; }
+
+bool anzeigeKoppelnKnopf(int16_t x, int16_t y) {
+  // 8 px Zugabe ringsum: der Finger trifft ungenauer als der Rand
+  return s_seite == Seite::INFO && x >= KNOPF_X - 8 && x < KNOPF_X + KNOPF_B + 8 && y >= KNOPF_Y - 8 &&
+         y < KNOPF_Y + KNOPF_H + 8;
+}
 
 void anzeigeSeiteWeiter(int schritt) {
   const int n = (int)Seite::ANZAHL;

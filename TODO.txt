@@ -2,23 +2,17 @@ TODO ESP-VT100
 ==============
 
 UEBERSICHT
-2. Tastatur am Geraet - Bildschirmtastatur oder USB-Host, Entscheidung offen
 3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
+2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
 
 Letzter Security-Scan: (noch keiner)
 Letzter Logik-Check: (noch keiner)
 Letzter kompletter Logik-Check: (noch keiner)
 
-
-[ ] 2. Tastatur am Geraet
-    Heute kommt die Eingabe nur ueber den USB-Rechner (Befehl "tastatur").
-    Moeglich: Bildschirmtastatur auf dem Touch (kostet die halbe
-    Bildhoehe), oder eine USB-Tastatur am OTG-Port des S3 (dann faellt die
-    USB-Konsole weg). Entscheidung des Nutzers.
 
 [ ] 3. Scrollback
     Zurueckblaettern per Wischgeste; PSRAM reicht fuer mehrere tausend
@@ -47,3 +41,25 @@ Hardware: JC3248W535C am Rechner
     - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
       Ueberlauf-Zaehler muss 0 bleiben.
     - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.
+
+[ ] 2. BLE-Tastatur mit einer echten Tastatur pruefen
+    Entscheidung 2026-12-13 auf die Frage "Soll ich die BLE-Tastatur in
+    ESP-VT100 einbauen?": "Ja, einbauen". Gebaut in 0.3.0
+    (src/bt_tastatur.cpp, src/tasten.cpp); Tastenuebersetzung im Host-Test,
+    die Funkseite NOCH NIE mit einer Tastatur gelaufen. Zu pruefen:
+    - Info-Seite, Knopf "Tastatur koppeln" (oder "bt koppeln"), Tastatur in
+      den Kopplungsmodus: wird sie gefunden, erscheint der PIN gross, klappt
+      die Kopplung mit PIN + Enter? Konsole zeigt "[bt] ..."-Zeilen.
+    - Tippen in einer Shell der Gegenstelle: Umlaute, AltGr (@ { [ ] } \ ~ |),
+      Pfeile in vim/less, F-Tasten in mc/htop, Strg-C, Tastenwiederholung.
+      Bei falschen Zeichen "bt roh an" und die Berichte notieren.
+    - Feststelltaste: LED der Tastatur folgt (wenn sie eine hat).
+    - Neustart des Boards und Aufwachen der Tastatur: verbindet sie sich
+      wieder von selbst? UNGEKLAERT fuer Tastaturen mit wechselnder
+      (aufloesbarer) Adresse: die Wiedererkennung verlaesst sich darauf,
+      dass NimBLE/der Controller die Adresse ueber den gespeicherten IRK
+      aufloest (Host-Privacy ist im Arduino-NimBLE fuer den S3 nicht
+      eingeschaltet). Klappt es nicht, meldet die Konsole "ist nicht
+      gekoppelt -- getrennt"; dann CONFIG_BT_NIMBLE_HOST_BASED_PRIVACY
+      pruefen.
+    - Fremde Tastatur ausserhalb des Kopplungsmodus: muss abgewiesen werden.

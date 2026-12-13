@@ -25,3 +25,5 @@ Seite anzeigeSeite();
 // schritt = +1 naechste, -1 vorige Seite (im Kreis)
 void anzeigeSeiteWeiter(int schritt);
 const char *anzeigeSeitenName(Seite s);
+// Info-Seite: liegt (x,y) auf dem Knopf "Tastatur koppeln"?
+bool anzeigeKoppelnKnopf(int16_t x, int16_t y);

@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "board_info.h"
+#include "bt_tastatur.h"
 #include "config.h"
 #include "einstellungen.h"
 #include "uart_term.h"
@@ -26,6 +27,8 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
            g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
   aus(z, ctx);
   aus("Netz: kein WLAN (diese Firmware benutzt kein WLAN)", ctx);
+  btStatusZeile(z, sizeof(z));
+  aus(z, ctx);
   if (const char *usb = infoUsbZustand()) {
     snprintf(z, sizeof(z), "USB: %s", usb);
     aus(z, ctx);

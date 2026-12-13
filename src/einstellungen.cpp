@@ -7,7 +7,7 @@
 #include "config.h"
 #include "vt100.h"
 
-Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT};
+Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT, false};
 
 uint32_t einstellungenFormatCode(const char *f) {
   struct {
@@ -39,6 +39,7 @@ void einstellungenLaden() {
   g_einst.utf8 = p.getBool("utf8", g_einst.utf8);
   g_einst.helligkeit = p.getUChar("hell", g_einst.helligkeit);
   if (g_einst.helligkeit > 100) g_einst.helligkeit = 100;
+  g_einst.layout_us = p.getBool("layout_us", g_einst.layout_us);
   p.end();
 }
 
@@ -53,5 +54,6 @@ void einstellungenSpeichern() {
   p.putUChar("zeilen", g_einst.zeilen);
   p.putBool("utf8", g_einst.utf8);
   p.putUChar("hell", g_einst.helligkeit);
+  p.putBool("layout_us", g_einst.layout_us);
   p.end();
 }

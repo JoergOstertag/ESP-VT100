@@ -78,6 +78,10 @@ class Terminal {
   bool cursorSichtbar() const { return cursor_an_; }
   // DECSCNM: ganzer Bildschirm invers
   bool bildInvers() const { return scr_invers_; }
+  // Modi, die bestimmen, was die Tastatur sendet (gesetzt von der Gegenstelle)
+  bool cursorTastenAnwendung() const { return cursor_anw_; }  // DECCKM
+  bool blockAnwendung() const { return block_anw_; }           // DECKPAM
+  bool zeilenvorschubModus() const { return lnm_; }            // LNM
 
   // Geaenderte Zeilen seit dem letzten loeschen
   bool zeileGeaendert(int z) const { return dirty_[z]; }
@@ -145,6 +149,7 @@ class Terminal {
   bool origin_ = false, autowrap_ = true, cursor_an_ = true;
   bool einfuegen_ = false, lnm_ = false, scr_invers_ = false;
   bool utf8_ = true;
+  bool cursor_anw_ = false, block_anw_ = false;
 
   // Zeichensaetze: 'B' = ASCII, '0' = DEC-Grafik, 'A' = UK
   uint8_t g0_ = 'B', g1_ = 'B';

@@ -1,10 +1,12 @@
-// Host-Test fuer das Terminalmodell (src/vt100.cpp), ohne Arduino.
+// Host-Test fuer das Terminalmodell (src/vt100.cpp) und die Tasten-
+// uebersetzung der BLE-Tastatur (src/tasten.cpp), ohne Arduino.
 // Bauen und starten: test/host/run.sh
 #include <stdio.h>
 #include <string.h>
 
 #include <string>
 
+#include "../../src/tasten.h"
 #include "../../src/vt100.h"
 
 static int fehler = 0;
@@ -228,6 +230,148 @@ static void test_groesse_und_reset() {
   PRUEFE(zeile(t, 0) == "");
 }
 
+static void test_tastatur_modi() {
+  vt::Terminal t;
+  neu(t);
+  PRUEFE(!t.cursorTastenAnwendung() && !t.blockAnwendung() && !t.zeilenvorschubModus());
+  t.feed("\x1b[?1h\x1b=\x1b[20h");
+  PRUEFE(t.cursorTastenAnwendung() && t.blockAnwendung() && t.zeilenvorschubModus());
+  t.feed("\x1b[?1l\x1b>");
+  PRUEFE(!t.cursorTastenAnwendung() && !t.blockAnwendung());
+  t.feed("\x1b[?1h\x1b" "c");
+  PRUEFE(!t.cursorTastenAnwendung() && !t.zeilenvorschubModus());
+}
+
+// Eine Taste mit Modifier-Byte uebersetzen
+static std::string tst(uint8_t usage, uint8_t mod = 0, const tasten::Optionen &o = tasten::Optionen(),
+                       bool feststell = false, bool num = true) {
+  char b[16];
+  const size_t n = tasten::taste(usage, mod, feststell, num, o, b);
+  return std::string(b, n);
+}
+
+static void test_tasten_de() {
+  using namespace tasten;
+  Optionen o;  // DE, UTF-8
+  PRUEFE(tst(0x04) == "a");
+  PRUEFE(tst(0x04, M_LSHIFT) == "A");
+  PRUEFE(tst(0x1C) == "z");  // HID "Y" liegt auf deutscher Tastatur auf Z
+  PRUEFE(tst(0x1D) == "y");
+  PRUEFE(tst(0x1F, M_LSHIFT) == "\"");
+  PRUEFE(tst(0x20, M_LSHIFT) == "\xc2\xa7");  // Paragraf
+  PRUEFE(tst(0x24, M_RALT) == "{");
+  PRUEFE(tst(0x14, M_RALT) == "@");          // AltGr+Q
+  PRUEFE(tst(0x08, M_RALT) == "\xe2\x82\xac");  // AltGr+E = Euro
+  PRUEFE(tst(0x2D) == "\xc3\x9f");          // sz
+  PRUEFE(tst(0x2D, M_RALT) == "\\");
+  PRUEFE(tst(0x2F) == "\xc3\xbc");          // ue
+  PRUEFE(tst(0x2F, M_RSHIFT) == "\xc3\x9c");
+  PRUEFE(tst(0x2F, 0, o, true) == "\xc3\x9c");  // Feststell: Ue
+  PRUEFE(tst(0x30, M_RALT) == "~");
+  PRUEFE(tst(0x32) == "#");
+  PRUEFE(tst(0x64) == "<" && tst(0x64, M_LSHIFT) == ">" && tst(0x64, M_RALT) == "|");
+  PRUEFE(tst(0x38, M_LSHIFT) == "_");
+  PRUEFE(tst(0x04, 0, o, true) == "A" && tst(0x04, M_LSHIFT, o, true) == "a");
+  PRUEFE(tst(0x1E, 0, o, true) == "1");  // Feststell wirkt nicht auf Ziffern
+  o.utf8 = false;
+  PRUEFE(tst(0x34) == "\xc3\xa4" && tst(0x34, 0, o) == "\xe4");  // ae Latin-1
+  PRUEFE(tst(0x08, M_RALT, o) == "");                             // kein Euro in Latin-1
+}
+
+static void test_tasten_us() {
+  using namespace tasten;
+  Optionen o;
+  o.layout = Layout::US;
+  PRUEFE(tst(0x1C, 0, o) == "y");
+  PRUEFE(tst(0x1F, M_LSHIFT, o) == "@");
+  PRUEFE(tst(0x2F, 0, o) == "[");
+  PRUEFE(tst(0x34, M_LSHIFT, o) == "\"");
+  PRUEFE(tst(0x04, M_RALT, o) == "\x1b" "a");  // rechte Alt = Alt auf US
+}
+
+static void test_tasten_steuerung() {
+  using namespace tasten;
+  Optionen o;
+  PRUEFE(tst(0x06, M_LSTRG) == "\x03");  // Strg-C
+  PRUEFE(tst(0x07, M_RSTRG) == "\x04");  // Strg-D
+  PRUEFE(tst(0x2C, M_LSTRG) == std::string(1, '\0'));
+  PRUEFE(tst(0x04, M_LALT) == "\x1b" "a");
+  PRUEFE(tst(0x28) == "\r");
+  PRUEFE(tst(0x29) == "\x1b");
+  PRUEFE(tst(0x2A) == "\x7f" && tst(0x2A, M_LSTRG) == "\x08");
+  PRUEFE(tst(0x2B) == "\t" && tst(0x2B, M_LSHIFT) == "\x1b[Z");
+  PRUEFE(tst(0x52) == "\x1b[A" && tst(0x50) == "\x1b[D");
+  PRUEFE(tst(0x52, M_LSTRG) == "\x1b[1;5A");
+  PRUEFE(tst(0x4A) == "\x1b[H" && tst(0x4D) == "\x1b[F");
+  PRUEFE(tst(0x4C) == "\x1b[3~" && tst(0x4B) == "\x1b[5~" && tst(0x4E, M_LSHIFT) == "\x1b[6;2~");
+  PRUEFE(tst(0x3A) == "\x1bOP" && tst(0x3D) == "\x1bOS");
+  PRUEFE(tst(0x3E) == "\x1b[15~" && tst(0x45) == "\x1b[24~" && tst(0x44, M_LSHIFT) == "\x1b[23;2~");
+  PRUEFE(tst(0x59) == "1" && tst(0x63) == "," && tst(0x58) == "\r");
+  PRUEFE(tst(0x60, 0, o, false, false) == "\x1b[A");  // Block-8 ohne Num-Lock
+  PRUEFE(tst(0x47) == "");                              // Rollen: nichts
+  o.cursor_anwendung = true;
+  o.block_anwendung = true;
+  o.lnm = true;
+  PRUEFE(tst(0x52, 0, o) == "\x1bOA");
+  PRUEFE(tst(0x59, 0, o) == "\x1bOq" && tst(0x62, 0, o) == "\x1bOp" && tst(0x58, 0, o) == "\x1bOM");
+  PRUEFE(tst(0x28, 0, o) == "\r\n");
+}
+
+static std::string gesendet;
+static void sende(const char *d, size_t n, void *) { gesendet.append(d, n); }
+
+static void test_tastatur_berichte() {
+  using namespace tasten;
+  Optionen o;
+  Tastatur k;
+  gesendet.clear();
+  const uint8_t a[8] = {0, 0, 0x04, 0, 0, 0, 0, 0};
+  const uint8_t ab[8] = {0, 0, 0x04, 0x05, 0, 0, 0, 0};
+  const uint8_t leer[8] = {0};
+  k.bericht(a, 8, 1000, o, sende, nullptr);
+  k.bericht(a, 8, 1010, o, sende, nullptr);  // gehalten: nichts Neues
+  PRUEFE(gesendet == "a");
+  k.bericht(ab, 8, 1020, o, sende, nullptr);
+  PRUEFE(gesendet == "ab");
+  // Wiederholung der zuletzt gedrueckten Taste (b) nach 500 ms, dann alle 33 ms
+  k.takt(1500, o, sende, nullptr);
+  PRUEFE(gesendet == "ab");
+  k.takt(1520, o, sende, nullptr);
+  PRUEFE(gesendet == "abb");
+  k.takt(1552, o, sende, nullptr);
+  PRUEFE(gesendet == "abb");
+  k.takt(1553, o, sende, nullptr);
+  PRUEFE(gesendet == "abbb");
+  k.bericht(a, 8, 1560, o, sende, nullptr);  // b los: Wiederholung endet
+  k.takt(3000, o, sende, nullptr);
+  PRUEFE(gesendet == "abbb");
+  // Ueberlauf (ErrorRollOver) aendert nichts
+  const uint8_t roll[8] = {0, 0, 1, 1, 1, 1, 1, 1};
+  k.bericht(roll, 8, 3010, o, sende, nullptr);
+  k.bericht(leer, 8, 3020, o, sende, nullptr);
+  PRUEFE(gesendet == "abbb");
+  // Feststelltaste schaltet um und zaehlt fuer die LEDs
+  const uint8_t caps[8] = {0, 0, 0x39, 0, 0, 0, 0, 0};
+  const uint32_t z = k.ledZaehler();
+  k.bericht(caps, 8, 3030, o, sende, nullptr);
+  k.bericht(leer, 8, 3040, o, sende, nullptr);
+  k.bericht(a, 8, 3050, o, sende, nullptr);
+  PRUEFE(k.feststell() && k.ledZaehler() == z + 1 && (k.leds() & 0x02));
+  PRUEFE(gesendet == "abbbA");
+  k.takt(9000, o, sende, nullptr);  // lange nicht gerufen: genau eine Wiederholung
+  PRUEFE(gesendet == "abbbAA");
+  k.loslassen();
+  k.takt(20000, o, sende, nullptr);
+  PRUEFE(gesendet == "abbbAA");
+  // Kurzer Bericht ohne reserviertes Feld-Ende
+  Tastatur k2;
+  gesendet.clear();
+  const uint8_t kurz[3] = {M_LSHIFT, 0, 0x05};
+  k2.bericht(kurz, 3, 0, o, sende, nullptr);
+  k2.bericht(kurz, 2, 0, o, sende, nullptr);  // zu kurz: ignoriert
+  PRUEFE(gesendet == "B");
+}
+
 int main() {
   test_text_und_crlf();
   test_cup_und_loeschen();
@@ -242,6 +386,11 @@ int main() {
   test_tabs_und_einfuegen();
   test_origin_und_speichern();
   test_groesse_und_reset();
+  test_tastatur_modi();
+  test_tasten_de();
+  test_tasten_us();
+  test_tasten_steuerung();
+  test_tastatur_berichte();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }

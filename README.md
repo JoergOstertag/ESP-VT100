@@ -8,7 +8,8 @@ Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
 80x24 Zeichen dargestellt. Antworten des Terminals (Geraetekennung,
 Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
 USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
-Zeichnung der Rueckseite mit allen Steckern.
+Zeichnung der Rueckseite mit allen Steckern. Eingeben laesst sich ueber
+eine Bluetooth-LE-Tastatur oder die Tastatur des USB-Rechners.
 
 ## Anschluss
 
@@ -97,13 +98,18 @@ test                    # Testbild: Farben, Attribute, Linien, Umlaute
 senden ls -l            # Text + CR an die Gegenstelle senden
 tastatur                # Tastatur an die Gegenstelle, Strg-] beendet
 mitlesen an             # empfangene Bytes lesbar auf der Konsole zeigen
+bt                      # BLE-Tastatur: Zustand, Kopplungen, Belegung
+bt koppeln              # 60 s Kopplungsmodus fuer eine neue BLE-Tastatur
+bt vergessen            # alle gekoppelten Tastaturen loeschen
+bt layout us            # Tastenbelegung de (Vorgabe) oder us
+bt roh an               # Tastenberichte roh auf der Konsole (Fehlersuche)
 seite                   # Display: naechste Seite (Terminal, Info, Stecker)
 seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
 
-Baudrate, Format, Zeilenzahl, UTF-8 und Helligkeit liegen im NVS und
-ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
+Baudrate, Format, Zeilenzahl, UTF-8, Helligkeit und Tastenbelegung liegen
+im NVS und ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
 
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
@@ -113,7 +119,55 @@ Board, Einstellungen, USB-Zustand, Zaehler, Pinbelegung) und Stecker
 (Rueckseite mit allen Anschluessen, siehe oben). Wischen nach links zeigt
 die naechste, nach rechts die vorige Seite; die BOOT-Taste schaltet weiter.
 Antippen springt vom Terminal zur Info-Seite und von jeder anderen Seite
-zurueck zum Terminal. Der Empfang laeuft dabei weiter.
+zurueck zum Terminal; auf der Info-Seite startet der Knopf "Tastatur
+koppeln" stattdessen die Kopplung. Der Empfang laeuft dabei weiter.
+
+### Bluetooth-Tastatur
+
+Der ESP32-S3 kann nur **Bluetooth LE**, kein klassisches Bluetooth. Es
+passen also nur Tastaturen mit "Bluetooth Low Energy" (HID over GATT,
+meist als "Bluetooth 4.0+ LE" oder "BLE" angegeben); viele aktuelle
+Tastaturen koennen beides. Reine BT-3.0-Tastaturen lassen sich nicht
+koppeln.
+
+Koppeln:
+
+1. Auf dem Display zur Info-Seite wischen und den Knopf "Tastatur koppeln"
+   antippen (oder an der USB-Konsole `bt koppeln`). Das Board sucht 60 s.
+2. Die Tastatur in den Kopplungsmodus bringen (meist eine Bluetooth- oder
+   Kanaltaste lange druecken, bis die LED blinkt).
+3. Zeigt die Info-Seite einen PIN, ihn auf der Tastatur tippen und Enter
+   druecken. Tastaturen ohne PIN-Abfrage koppeln ohne.
+
+Die Kopplung bleibt gespeichert (bis zu drei Tastaturen); nach einem
+Neustart oder wenn die Tastatur aufwacht, verbindet sie sich von selbst.
+`bt vergessen` loescht alle Kopplungen.
+
+Das Board nimmt neue Tastaturen nur im Kopplungsmodus an. Ausserhalb davon
+trennt es jede Gegenstelle, die nicht gekoppelt ist, noch vor der
+Verschluesselung -- eine fremde Tastatur koennte sonst Befehle in die
+angeschlossene Shell tippen. Ohne Kopplung bleibt der Funk aus.
+
+Was die Tastatur sendet (wie xterm):
+
+| Taste                    | Folge                                      |
+|--------------------------|--------------------------------------------|
+| Enter / Ruecktaste / Tab | CR (CR LF bei LNM) / DEL (0x7F) / HT       |
+| Umschalt+Tab             | `ESC [ Z`                                  |
+| Pfeile, Pos1, Ende       | `ESC [ A` .. (`ESC O A` nach `ESC [?1h`)   |
+| Einfg, Entf, Bild auf/ab | `ESC [ 2~`, `3~`, `5~`, `6~`               |
+| F1..F4, F5..F12          | `ESC O P`..`S`, `ESC [ 15~`..`24~`         |
+| Strg+Buchstabe           | 0x01..0x1A; Strg+Leertaste = NUL           |
+| Alt+Taste                | ESC vor dem Zeichen                        |
+| Ziffernblock             | Ziffern; `ESC O p`.. nach `ESC =`          |
+
+Pfeile und Funktionstasten mit Umschalt/Alt/Strg senden die xterm-Form
+(`ESC [ 1;5A` fuer Strg+Hoch). Umlaute und AltGr-Zeichen (`@ { [ ] } \ ~ |
+EUR`) gehen als UTF-8, mit `utf8 aus` als Latin-1. Die Tastatur
+wiederholt eine gehaltene Taste nach 500 ms alle 33 ms. Feststell- und
+Num-Taste schalten am Board um und setzen die LEDs der Tastatur, soweit
+sie das anbietet. Die Tastatur muss das Boot-Protokoll oder 8-Byte-
+Berichte liefern (die Regel); `bt roh an` zeigt, was ankommt.
 
 ## Was das Terminal kann
 
@@ -124,7 +178,8 @@ zurueck zum Terminal. Der Empfang laeuft dabei weiter.
 - CSI: Cursor A B C D E F G H f d e a \`, Loeschen J K X, Einfuegen/Loeschen
   @ P L M, Rollen S T, Rollbereich r, Tabs I Z g, REP b, s/u, SGR m,
   DSR n (Status, Cursorposition), DA c, DA2 `>c`, DECREQTPARM x, DECSTR
-- Modi: Einfuegen (4), LNM (20), `?5` Bild invers, `?6` Ursprung,
+- Modi: Einfuegen (4), LNM (20), `?1` Cursortasten, `ESC =`/`ESC >`
+  Ziffernblock (beide fuer die BLE-Tastatur), `?5` Bild invers, `?6` Ursprung,
   `?7` Zeilenumbruch, `?25` Cursor, `?47`/`?1047`/`?1049` Zweitbild
   (vim, less, top)
 - Farben: 8 + 8 helle, 256 Farben und RGB werden auf die 16 abgebildet;
@@ -140,7 +195,8 @@ Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
 ## Umfang
 
 Die Firmware benutzt kein WLAN; deshalb gibt es weder OTA-Update noch
-Weboberflaeche noch JSON-API. Geflasht wird per USB.
+Weboberflaeche noch JSON-API. Geflasht wird per USB. Bluetooth LE dient
+nur der Tastatur; das Board ist dabei die Zentrale und wirbt nicht selbst.
 
 Sie haengt nicht an der gemeinsamen Bibliothek unter
 `~/bin/claude/esp/global` und baut deshalb auch ausserhalb dieser
@@ -152,7 +208,7 @@ Arbeitsumgebung mit einer normalen PlatformIO-Installation.
 pio run -e jc3248w535c                 # uebersetzen
 pio run -e jc3248w535c -t upload       # per USB flashen
 pio device monitor -b 115200           # Konsole
-test/host/run.sh                       # Host-Tests: Terminalmodell, doc/stecker.svg aktuell
+test/host/run.sh                       # Host-Tests: Terminal, Tasten, doc/stecker.svg
 test/host/run.sh --svg                 # doc/stecker.svg neu erzeugen
 ```
 
@@ -164,7 +220,7 @@ Cygwin oder Git Bash mit g++.
 
 Plattform `espressif32@6.12.0` (Arduino-Kern 2.0.17),
 `GFX Library for Arduino` exakt 1.6.0 (neuere Fassungen initialisieren
-AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
+AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0.
 
 ## Aufbau
 
@@ -174,6 +230,8 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
 | `src/konsole.cpp`       | USB-Konsole, Testbild, Tastatur-Modus              |
+| `src/bt_tastatur.cpp`   | BLE-Tastatur: Suchen, Koppeln, Berichte (NimBLE)   |
+| `src/tasten.{h,cpp}`    | HID-Tastencode -> VT100-Folge, DE/US, Arduino-frei |
 | `src/touch.cpp`         | Tippen/Wischen (AXS15231B-Touch), BOOT-Taste       |
 | `src/stecker_bild.h`    | Zeichnung der Rueckseite (Display und SVG)         |
 | `src/info.cpp`          | Inhalt von `info` und der Info-Seite               |
