@@ -9,6 +9,7 @@
 
 #include "config.h"
 #include "info.h"
+#include "stecker_bild.h"
 
 namespace {
 
@@ -41,8 +42,8 @@ uint32_t s_blink_start = 0;
 uint32_t s_letzter_flush = 0;
 uint32_t s_klingel_bis = 0;
 bool s_klingel_gezeigt = false;
-bool s_info = false;
-bool s_info_gezeichnet = false;
+Seite s_seite = Seite::TERMINAL;
+bool s_seite_gezeichnet = false;
 bool s_rand_loeschen = true;
 
 int zeilenHoehe(const vt::Terminal &t) { return LCD_HEIGHT / t.zeilen(); }
@@ -124,7 +125,40 @@ void infoZeichnen() {
   infoZeilen(infoZeile, &y, true);
   canvas->setTextColor(PALETTE[11]);
   canvas->setCursor(4, LCD_HEIGHT - 12);
-  canvas->print("Antippen oder BOOT-Taste: zurueck zum Terminal");
+  canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
+}
+
+// Board-Rueckseite mit allen Steckern aus stecker_bild.h
+void steckerZeichnen() {
+  using namespace stecker;
+  auto farbe = [](Farbe f) { return rgb(FARBEN[f].r, FARBEN[f].g, FARBEN[f].b); };
+  canvas->fillScreen(PALETTE[0]);
+  canvas->setTextSize(1);
+  for (int i = 0; i < BILD_ANZAHL; ++i) {
+    const Element &e = BILD[i];
+    switch (e.typ) {
+      case Typ::FLAECHE:
+        canvas->fillRect(e.x, e.y, e.w, e.h, farbe(e.farbe));
+        break;
+      case Typ::PIN:
+        canvas->fillRect(e.x - e.w / 2, e.y - e.h / 2, e.w, e.h, farbe(e.farbe));
+        break;
+      case Typ::TEXT:
+      case Typ::TEXT_MITTE:
+      case Typ::TEXT_RECHTS: {
+        const int breite = 6 * (int)strlen(e.text);
+        const int x = e.typ == Typ::TEXT ? e.x : (e.typ == Typ::TEXT_MITTE ? e.x - breite / 2 : e.x - breite);
+        canvas->setTextColor(farbe(e.farbe));
+        canvas->setCursor(x, e.y);
+        canvas->print(e.text);
+        break;
+      }
+    }
+  }
+  // Firmware-Stand (Regel: jede Info-Anzeige nennt ihn)
+  canvas->setTextColor(farbe(GRAU));
+  canvas->setCursor(8, 32);
+  canvas->print("Ver: " FW_VERSION " (" __DATE__ ")");
 }
 
 }  // namespace
@@ -162,25 +196,53 @@ void anzeigeAllesNeu(vt::Terminal &t) {
 
 void anzeigeKlingel() { s_klingel_bis = millis() + VT_KLINGEL_MS; }
 
-void anzeigeInfo(bool an) {
-  s_info = an;
-  s_info_gezeichnet = false;
-  if (!an) s_rand_loeschen = true;
+void anzeigeSeite(Seite s) {
+  if (s >= Seite::ANZAHL) s = Seite::TERMINAL;
+  s_seite = s;
+  s_seite_gezeichnet = false;
+  if (s == Seite::TERMINAL) s_rand_loeschen = true;
 }
 
-bool anzeigeInfoAktiv() { return s_info; }
+Seite anzeigeSeite() { return s_seite; }
+
+void anzeigeSeiteWeiter(int schritt) {
+  const int n = (int)Seite::ANZAHL;
+  anzeigeSeite((Seite)((((int)s_seite + schritt) % n + n) % n));
+}
+
+const char *anzeigeSeitenName(Seite s) {
+  switch (s) {
+    case Seite::TERMINAL:
+      return "Terminal";
+    case Seite::INFO:
+      return "Info";
+    case Seite::STECKER:
+      return "Stecker (Rueckseite)";
+    default:
+      return "?";
+  }
+}
 
 void anzeigeZeichnen(vt::Terminal &t) {
   const uint32_t jetzt = millis();
   if (jetzt - s_letzter_flush < VT_FLUSH_MS) return;
 
-  if (s_info) {
+  if (s_seite == Seite::INFO) {
     // Die Info-Seite einmal je Sekunde auffrischen (Zaehler, USB-Zustand).
-    if (!s_info_gezeichnet || jetzt - s_letzter_flush >= 1000) {
+    if (!s_seite_gezeichnet || jetzt - s_letzter_flush >= 1000) {
       infoZeichnen();
       canvas->flush();
       s_letzter_flush = jetzt;
-      s_info_gezeichnet = true;
+      s_seite_gezeichnet = true;
+    }
+    return;
+  }
+  if (s_seite == Seite::STECKER) {
+    if (!s_seite_gezeichnet) {
+      steckerZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_seite_gezeichnet = true;
     }
     return;
   }

@@ -4,7 +4,7 @@
 
 #define FW_NAME "ESP-VT100"
 // Bei jeder Aenderung zusammen mit CHANGES.txt hochzaehlen.
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 
 #if defined(BOARD_ESP32S3_JC3248W535C)
 #define BOARD_NAME "Sunton/Guition JC3248W535C (ESP32-S3, 3.5\" 320x480 QSPI, Touch AXS15231B)"

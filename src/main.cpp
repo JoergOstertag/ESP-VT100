@@ -46,7 +46,7 @@ void setup() {
   char kopf[160];
   snprintf(kopf, sizeof(kopf),
            "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Antippen: Info-Seite. Bedienung ueber USB-Konsole (\"help\").\r\n\r\n",
+           "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n\r\n",
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
   g_term.feed(kopf);
@@ -60,6 +60,22 @@ void loop() {
   // Hoechstens 4 KB je Runde, damit Konsole, Touch und Bildaufbau
   // auch bei Dauerempfang drankommen.
   uartPumpe(g_term, 4096);
-  if (touchAngetippt()) anzeigeInfo(!anzeigeInfoAktiv());
+  // Wischen nach links = naechste Seite (Terminal -> Info -> Stecker),
+  // nach rechts = vorige; Antippen: vom Terminal zur Info-Seite, von jeder
+  // anderen Seite zurueck zum Terminal; BOOT-Taste = naechste Seite.
+  switch (touchEreignis()) {
+    case TouchEreignis::WISCH_LINKS:
+    case TouchEreignis::TASTE:
+      anzeigeSeiteWeiter(+1);
+      break;
+    case TouchEreignis::WISCH_RECHTS:
+      anzeigeSeiteWeiter(-1);
+      break;
+    case TouchEreignis::TIPPEN:
+      anzeigeSeite(anzeigeSeite() == Seite::TERMINAL ? Seite::INFO : Seite::TERMINAL);
+      break;
+    default:
+      break;
+  }
   anzeigeZeichnen(g_term);
 }

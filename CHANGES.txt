@@ -1,5 +1,5 @@
 ============================================================
-2026-12-13 15:15
+2026-12-13 16:12
 ============================================================
 0.1.0: VT100-Terminal fuer das JC3248W535C neu angelegt.
 
@@ -56,3 +56,39 @@ Am Geraet ueber die USB-Konsole bestaetigt:
 Kein WLAN, also keine IP und kein DNS-Name.
 Nicht geprueft: das Bild selbst (niemand hat hingesehen), Antippen,
 UART-Stecker -- bleibt in TODO 1.
+
+============================================================
+2026-12-13 16:54
+============================================================
+0.2.0: dritte Wischseite mit der Rueckseite des Boards und allen Steckern.
+
+Prompt: "Mache auf einer weiteren Wisch seite das Bild er Pinbelegung dieses Displays. Also das Bild er Rückseite mit allen Steckanschlüssen die er hat Beschriftet"
+
+Quelle: Foto der Rueckseite aus kangoo-display (img/board3-jc3248w535c.jpg),
+Siebdruck abgelesen: P1 GND/RX/TX/+5V, P2 IO5/6/7/15/16/46/9/14,
+P3 und P4 je GND/3V3/IO17/IO18, P5 B-/BAT+, P6 SPEAK, TF1 microSD, USB-C,
+Taster RST/BOOT/SW1, Modul XH-S3E N16R8, 40-pol. Display-FPC.
+
+- src/stecker_bild.h: die Zeichnung als Tabelle (Arduino-frei). Die
+  Firmware zeichnet sie (anzeige.cpp, steckerZeichnen()), das Host-Werkzeug
+  test/host/stecker_svg.cpp schreibt doc/stecker.svg, eingebunden im README.
+  test/host/run.sh prueft, dass doc/stecker.svg zur Tabelle passt
+  (--svg schreibt sie neu). UART-Beschriftung aus VT_UART_RX/TX_PIN.
+- Seiten statt Info an/aus: Terminal, Info, Stecker. Touch erkennt jetzt
+  Wischen (Schwellen wie kangoo-display: 60 px, 700 ms): links = naechste,
+  rechts = vorige Seite; Antippen: Terminal -> Info, sonst -> Terminal;
+  BOOT-Taste = naechste Seite. Konsole: "seite [terminal|info|stecker]".
+- README: Abschnitt Anschluss mit Zeichnung und Steckertabelle; P1 ist
+  durch den Siebdruck als RX/TX belegt, die GPIO-Nummern 44/43 weiter nur
+  aus Community-Angaben.
+
+Verifikation:
+- test/host/run.sh (Cygwin-g++, joergo): 61 Pruefungen, 0 Fehler;
+  doc/stecker.svg passt zur Tabelle. SVG mit ImageMagick gerendert und
+  angesehen: keine Ueberschneidungen.
+- pio run -e jc3248w535c: ohne Warnungen, Flash 6,1 % (400105 Byte),
+  RAM 14,1 %. Auf das Kangoo-Display-2 (COM11) geflasht; Konsole:
+  "Ver: 0.2.0 (Dec 13 2026 16:50:09)", "seite stecker" -> "Display zeigt:
+  Stecker (Rueckseite)", "seite xyz" -> Hinweis.
+- Nicht geprueft: das Bild am Display und die Wischgesten (niemand hat
+  hingesehen) -- TODO 1.

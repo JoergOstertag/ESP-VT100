@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 480 320" font-family="monospace" font-size="8.4">
+<rect width="480" height="320" fill="black"/>
+<rect x="2" y="2" width="476" height="316" fill="rgb(90,110,100)"/>
+<rect x="4" y="4" width="472" height="312" fill="rgb(10,30,20)"/>
+<text x="8" y="15" textLength="131" fill="rgb(255,255,80)">JC3248W535C Rueckseite</text>
+<text x="8" y="27" textLength="107" fill="rgb(230,230,230)">Stecker von hinten</text>
+<rect x="150" y="6" width="90" height="56" fill="rgb(150,150,155)"/>
+<text x="160" y="29" textLength="17" fill="rgb(10,30,20)">TF1</text>
+<text x="160" y="41" textLength="41" fill="rgb(10,30,20)">microSD</text>
+<text x="128" y="75" textLength="143" fill="rgb(80,230,255)">CS10 SCK12 MOSI11 MISO13</text>
+<rect x="296" y="8" width="38" height="14" fill="rgb(225,215,185)"/>
+<rect x="302" y="12" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="322" y="12" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="299" y="33" textLength="11" fill="rgb(170,170,170)">B-</text>
+<text x="319" y="33" textLength="11" fill="rgb(255,90,90)">B+</text>
+<text x="292" y="45" textLength="41" fill="rgb(255,255,80)">P5 Akku</text>
+<rect x="352" y="8" width="16" height="14" fill="rgb(150,150,155)"/>
+<text x="351" y="33" textLength="17" fill="rgb(230,230,230)">SW1</text>
+<rect x="446" y="60" width="22" height="56" fill="rgb(150,150,155)"/>
+<text x="410" y="85" textLength="29" fill="rgb(255,255,80)">USB-C</text>
+<text x="398" y="97" textLength="41" fill="rgb(230,230,230)">Konsole</text>
+<text x="428" y="133" textLength="41" fill="rgb(255,255,80)">P1 UART</text>
+<rect x="448" y="140" width="24" height="84" fill="rgb(225,215,185)"/>
+<rect x="442" y="149" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="442" y="169" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="442" y="189" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="442" y="209" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="420" y="156" textLength="17" fill="rgb(170,170,170)">GND</text>
+<text x="396" y="176" textLength="41" fill="rgb(80,230,255)">RX IO44</text>
+<text x="396" y="196" textLength="41" fill="rgb(80,230,255)">TX IO43</text>
+<text x="420" y="216" textLength="17" fill="rgb(255,90,90)">+5V</text>
+<text x="424" y="237" textLength="47" fill="rgb(230,230,230)">Terminal</text>
+<rect x="16" y="80" width="112" height="108" fill="rgb(150,150,155)"/>
+<text x="24" y="99" textLength="47" fill="rgb(10,30,20)">ESP32-S3</text>
+<text x="24" y="111" textLength="71" fill="rgb(10,30,20)">XH-S3E N16R8</text>
+<text x="24" y="123" textLength="59" fill="rgb(10,30,20)">16MB Flash</text>
+<text x="24" y="135" textLength="53" fill="rgb(10,30,20)">8MB PSRAM</text>
+<text x="24" y="177" textLength="71" fill="rgb(10,30,20)">Antenne IPEX</text>
+<rect x="232" y="84" width="96" height="132" fill="rgb(200,120,40)"/>
+<text x="259" y="147" textLength="41" fill="rgb(10,30,20)">Display</text>
+<text x="259" y="159" textLength="41" fill="rgb(10,30,20)">40p FPC</text>
+<rect x="12" y="206" width="14" height="14" fill="rgb(150,150,155)"/>
+<rect x="42" y="206" width="14" height="14" fill="rgb(150,150,155)"/>
+<text x="10" y="231" textLength="17" fill="rgb(230,230,230)">RST</text>
+<text x="37" y="231" textLength="23" fill="rgb(230,230,230)">BOOT</text>
+<text x="40" y="243" textLength="17" fill="rgb(80,230,255)">IO0</text>
+<text x="134" y="233" textLength="113" fill="rgb(140,140,140)">IO5 misst den Akku,</text>
+<text x="134" y="245" textLength="95" fill="rgb(140,140,140)">IO6 meldet Laden</text>
+<text x="8" y="263" textLength="11" fill="rgb(255,255,80)">P4</text>
+<rect x="8" y="290" width="80" height="22" fill="rgb(225,215,185)"/>
+<rect x="15" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="35" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="55" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="75" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="9" y="277" textLength="17" fill="rgb(170,170,170)">GND</text>
+<text x="29" y="277" textLength="17" fill="rgb(255,90,90)">3V3</text>
+<text x="52" y="277" textLength="11" fill="rgb(80,230,255)">17</text>
+<text x="72" y="277" textLength="11" fill="rgb(80,230,255)">18</text>
+<text x="100" y="263" textLength="35" fill="rgb(255,255,80)">P3 =P4</text>
+<rect x="100" y="290" width="80" height="22" fill="rgb(225,215,185)"/>
+<rect x="107" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="127" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="147" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="167" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="101" y="277" textLength="17" fill="rgb(170,170,170)">GND</text>
+<text x="121" y="277" textLength="17" fill="rgb(255,90,90)">3V3</text>
+<text x="144" y="277" textLength="11" fill="rgb(80,230,255)">17</text>
+<text x="164" y="277" textLength="11" fill="rgb(80,230,255)">18</text>
+<text x="196" y="263" textLength="41" fill="rgb(255,255,80)">P2 GPIO</text>
+<rect x="196" y="290" width="160" height="22" fill="rgb(225,215,185)"/>
+<rect x="203" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="223" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="243" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="263" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="283" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="303" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="323" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="343" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="203" y="277" textLength="5" fill="rgb(80,230,255)">5</text>
+<text x="223" y="277" textLength="5" fill="rgb(80,230,255)">6</text>
+<text x="243" y="277" textLength="5" fill="rgb(80,230,255)">7</text>
+<text x="260" y="277" textLength="11" fill="rgb(80,230,255)">15</text>
+<text x="280" y="277" textLength="11" fill="rgb(80,230,255)">16</text>
+<text x="300" y="277" textLength="11" fill="rgb(80,230,255)">46</text>
+<text x="323" y="277" textLength="5" fill="rgb(80,230,255)">9</text>
+<text x="340" y="277" textLength="11" fill="rgb(80,230,255)">14</text>
+<text x="372" y="263" textLength="65" fill="rgb(255,255,80)">P6 Lautspr.</text>
+<rect x="376" y="290" width="44" height="22" fill="rgb(225,215,185)"/>
+<rect x="385" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<rect x="405" y="282" width="6" height="6" fill="rgb(215,170,60)"/>
+<text x="383" y="277" textLength="29" fill="rgb(230,230,230)">SPEAK</text>
+</svg>

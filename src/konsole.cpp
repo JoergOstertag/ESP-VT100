@@ -149,8 +149,19 @@ void befehl(char *z) {
     if (istWort(arg, "an") || istWort(arg, "aus")) uartMitlesen(istWort(arg, "an"));
     Serial.printf("Mitlesen: %s\r\n", uartMitlesenAktiv() ? "an" : "aus");
   } else if (istWort(z, "seite")) {
-    anzeigeInfo(!anzeigeInfoAktiv());
-    Serial.printf("Display zeigt: %s\r\n", anzeigeInfoAktiv() ? "Info-Seite" : "Terminal");
+    if (istWort(arg, "terminal"))
+      anzeigeSeite(Seite::TERMINAL);
+    else if (istWort(arg, "info"))
+      anzeigeSeite(Seite::INFO);
+    else if (istWort(arg, "stecker"))
+      anzeigeSeite(Seite::STECKER);
+    else if (*arg == 0)
+      anzeigeSeiteWeiter(+1);
+    else {
+      Serial.print("seite [terminal|info|stecker]\r\n");
+      return;
+    }
+    Serial.printf("Display zeigt: %s\r\n", anzeigeSeitenName(anzeigeSeite()));
   } else if (istWort(z, "neustart")) {
     Serial.print("Neustart ...\r\n");
     Serial.flush();
@@ -177,7 +188,8 @@ void konsoleHilfe() {
   hilfeZeile("senden ls -l", "Text + CR an die Terminal-Schnittstelle senden");
   hilfeZeile("tastatur", "Tastatur an die Schnittstelle, Strg-] beendet");
   hilfeZeile("mitlesen an", "empfangene Bytes lesbar hier mitschreiben");
-  hilfeZeile("seite", "Display: Info-Seite <-> Terminal");
+  hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, Stecker)");
+  hilfeZeile("seite stecker", "Display: Rueckseite mit allen Steckern zeigen");
   hilfeZeile("neustart", "ESP32 neu starten");
   Serial.print("\r\n");
 }

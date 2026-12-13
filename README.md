@@ -7,26 +7,51 @@ VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
 80x24 Zeichen dargestellt. Antworten des Terminals (Geraetekennung,
 Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
-USB-Konsole; Antippen des Displays zeigt eine Info-Seite.
+USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
+Zeichnung der Rueckseite mit allen Steckern.
 
 ## Anschluss
 
-| Funktion          | GPIO | Hinweis                                   |
-|-------------------|-----:|-------------------------------------------|
-| Terminal UART RX  |   44 | Daten von der Gegenstelle (deren TX)      |
-| Terminal UART TX  |   43 | Antworten an die Gegenstelle (deren RX)   |
-| GND               |    - | gemeinsame Masse                          |
+![Rueckseite des JC3248W535C mit allen Steckern](doc/stecker.svg)
+
+Dieselbe Zeichnung zeigt das Display als dritte Wischseite. Lage und
+Beschriftung sind vom Siebdruck auf dem Foto der Rueckseite abgelesen
+(`kangoo-display`, `img/board3-jc3248w535c.jpg`); die Zeichnung ist
+schematisch, nicht massstaeblich. Quelle ist `src/stecker_bild.h`,
+`doc/stecker.svg` wird daraus mit `test/host/run.sh --svg` erzeugt.
+
+| Stecker | Pins (Siebdruck)                           | Verwendung                    |
+|---------|--------------------------------------------|-------------------------------|
+| P1      | GND, RX, TX, +5V                           | Terminal-Eingang (UART)       |
+| P2      | IO5, IO6, IO7, IO15, IO16, IO46, IO9, IO14 | frei; IO5/IO6 siehe unten     |
+| P3, P4  | GND, 3V3, IO17, IO18 (beide gleich)        | frei                          |
+| P5      | B-, BAT+                                   | 1S-Lithium-Akku               |
+| P6      | SPEAK                                      | Lautsprecher                  |
+| TF1     | microSD: CS 10, SCK 12, MOSI 11, MISO 13   | von dieser Firmware ungenutzt |
+| USB-C   | natives USB                                | Konsole, Flashen, Versorgung  |
+
+IO5 und IO6 auf P2 sind nicht ganz frei: in `kangoo-display` gemessen
+liegt an IO5 die Akkuspannung ueber einen Teiler (1,72) und an IO6 die
+Ladeanzeige der Ladeschaltung.
+
+### UART-Anschluss P1
+
+| P1-Pin | GPIO | Anschluss an die Gegenstelle |
+|--------|-----:|------------------------------|
+| GND    |    - | GND                          |
+| RX     |   44 | deren TX                     |
+| TX     |   43 | deren RX                     |
+| +5V    |    - | nicht noetig (Versorgung)    |
 
 Pegel 3,3 V. Eine Gegenstelle mit RS-232-Pegeln (+-12 V) braucht einen
 Pegelwandler (MAX3232 o.ae.); 5-V-TTL braucht einen Spannungsteiler oder
 Pegelwandler am RX-Eingang.
 
-### UART-Anschluss
-
-GPIO44/43 sind U0RXD/U0TXD des ESP32-S3 und liegen nach den
-Community-Angaben zum Board auf dem 4-poligen UART-Stecker. **Am Board noch
-nicht nachgemessen** (TODO). Die Pins lassen sich in `platformio.ini`
-ueberschreiben:
+Dass P1 die Beschriftung RX/TX traegt, zeigt der Siebdruck. Dass dort
+GPIO44 (U0RXD) und GPIO43 (U0TXD) anliegen, stammt aus den
+Community-Angaben zum Board und ist **noch nicht am Board nachgemessen**
+(TODO). Die Pins lassen sich in `platformio.ini` ueberschreiben, z.B. fuer
+P3/P4:
 
 ```
 build_flags =
@@ -72,7 +97,8 @@ test                    # Testbild: Farben, Attribute, Linien, Umlaute
 senden ls -l            # Text + CR an die Gegenstelle senden
 tastatur                # Tastatur an die Gegenstelle, Strg-] beendet
 mitlesen an             # empfangene Bytes lesbar auf der Konsole zeigen
-seite                   # Display: Info-Seite <-> Terminal
+seite                   # Display: naechste Seite (Terminal, Info, Stecker)
+seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
 
@@ -82,9 +108,12 @@ ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
 
-Antippen des Displays oder die BOOT-Taste wechselt zwischen Terminal und
-Info-Seite (Firmware-Stand, Board, Einstellungen, USB-Zustand, Zaehler,
-Pinbelegung). Der Empfang laeuft dabei weiter.
+Auf dem Display gibt es drei Seiten: Terminal, Info (Firmware-Stand,
+Board, Einstellungen, USB-Zustand, Zaehler, Pinbelegung) und Stecker
+(Rueckseite mit allen Anschluessen, siehe oben). Wischen nach links zeigt
+die naechste, nach rechts die vorige Seite; die BOOT-Taste schaltet weiter.
+Antippen springt vom Terminal zur Info-Seite und von jeder anderen Seite
+zurueck zum Terminal. Der Empfang laeuft dabei weiter.
 
 ## Was das Terminal kann
 
@@ -123,7 +152,8 @@ Arbeitsumgebung mit einer normalen PlatformIO-Installation.
 pio run -e jc3248w535c                 # uebersetzen
 pio run -e jc3248w535c -t upload       # per USB flashen
 pio device monitor -b 115200           # Konsole
-test/host/run.sh                       # Host-Test des Terminalmodells (g++)
+test/host/run.sh                       # Host-Tests: Terminalmodell, doc/stecker.svg aktuell
+test/host/run.sh --svg                 # doc/stecker.svg neu erzeugen
 ```
 
 In der eigenen Arbeitsumgebung statt `pio` den Wrapper `pio.sh` benutzen
@@ -144,10 +174,11 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
 | `src/konsole.cpp`       | USB-Konsole, Testbild, Tastatur-Modus              |
-| `src/touch.cpp`         | Antippen (AXS15231B-Touch) und BOOT-Taste          |
+| `src/touch.cpp`         | Tippen/Wischen (AXS15231B-Touch), BOOT-Taste       |
+| `src/stecker_bild.h`    | Zeichnung der Rueckseite (Display und SVG)         |
 | `src/info.cpp`          | Inhalt von `info` und der Info-Seite               |
 | `src/einstellungen.cpp` | Einstellungen im NVS                               |
-| `test/host/`            | Host-Test `vt100_test.cpp`, Aufruf `run.sh`        |
+| `test/host/`            | Host-Tests und SVG-Erzeugung, Aufruf `run.sh`      |
 
 Darstellung: 80 Spalten zu 6 px = 480 px; die Zeilenhoehe ist 320 px
 geteilt durch die Zeilenzahl (24 Zeilen: 13 px, 40 Zeilen: 8 px). Rahmen-
