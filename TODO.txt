@@ -1,0 +1,44 @@
+TODO ESP-VT100
+==============
+
+UEBERSICHT
+2. Tastatur am Geraet - Bildschirmtastatur oder USB-Host, Entscheidung offen
+3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
+
+PRUEFLISTE - UEBERSICHT
+Hardware (JC3248W535C am Rechner):
+1. Erster Lauf am Board - Display, Touch, UART 44/43, Framebuffer-Lage
+
+Letzter Security-Scan: (noch keiner)
+Letzter Logik-Check: (noch keiner)
+Letzter kompletter Logik-Check: (noch keiner)
+
+
+[ ] 2. Tastatur am Geraet
+    Heute kommt die Eingabe nur ueber den USB-Rechner (Befehl "tastatur").
+    Moeglich: Bildschirmtastatur auf dem Touch (kostet die halbe
+    Bildhoehe), oder eine USB-Tastatur am OTG-Port des S3 (dann faellt die
+    USB-Konsole weg). Entscheidung des Nutzers.
+
+[ ] 3. Scrollback
+    Zurueckblaettern per Wischgeste; PSRAM reicht fuer mehrere tausend
+    Zeilen. Heute zeigt Antippen die Info-Seite.
+
+
+PRUEFLISTE
+==========
+
+Hardware: JC3248W535C am Rechner
+--------------------------------
+[ ] 1. Erster Lauf am Board (0.1.0 nur gebaut, nie geflasht)
+    - Startmeldung: "[anzeige] Framebuffer direkt beschrieben" erwartet;
+      steht dort "ueber drawPixel()", stimmt die angenommene Lage nicht
+      (dann langsamer, aber richtig).
+    - Befehl "test": Farben, Unterstreichung, Rahmen ohne Luecken, Umlaute.
+    - UART: GPIO43 mit GPIO44 brücken, "senden hallo" muss auf dem Display
+      erscheinen; dann am UART-Stecker nachmessen, ob 43/44 wirklich dort
+      liegen (Belegung nur aus Community-Angaben).
+    - Antippen und BOOT-Taste wechseln zur Info-Seite und zurueck.
+    - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
+      Ueberlauf-Zaehler muss 0 bleiben.
+    - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.

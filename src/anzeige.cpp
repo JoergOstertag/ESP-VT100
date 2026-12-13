@@ -1,0 +1,233 @@
+#include "anzeige.h"
+
+#include <Arduino.h>
+#include <Arduino_GFX_Library.h>
+// Eigene Kopie des 5x7-Fonts (CP437, 1280 Byte) aus Arduino_GFX: die
+// Bibliothek gibt ihre Tabelle nicht heraus, und das Zeichnen ueber
+// drawChar() laesst zwischen Rahmenzeichen Luecken (siehe zelleZeichnen()).
+#include <font/glcdfont.h>
+
+#include "config.h"
+#include "info.h"
+
+namespace {
+
+constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
+  return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+}
+
+// xterm-aehnliche 16 Farben; Blau etwas heller, damit es auf Schwarz lesbar ist.
+const uint16_t PALETTE[16] = {
+    rgb(0, 0, 0),       rgb(205, 0, 0),     rgb(0, 205, 0),   rgb(205, 205, 0),
+    rgb(40, 80, 240),   rgb(205, 0, 205),   rgb(0, 205, 205), rgb(229, 229, 229),
+    rgb(127, 127, 127), rgb(255, 60, 60),   rgb(60, 255, 60), rgb(255, 255, 60),
+    rgb(100, 140, 255), rgb(255, 80, 255),  rgb(80, 255, 255), rgb(255, 255, 255),
+};
+constexpr uint8_t VG_STD = 7;
+constexpr uint8_t HG_STD = 0;
+constexpr int ZELLE_B = 6;
+
+Arduino_DataBus *bus = new Arduino_ESP32QSPI(QSPI_CS_PIN, QSPI_SCK_PIN, QSPI_D0_PIN, QSPI_D1_PIN,
+                                             QSPI_D2_PIN, QSPI_D3_PIN);
+// Panel nativ 320x480 ohne Reset-Pin; IPS = false wie in kangoo-display.
+Arduino_GFX *panel = new Arduino_AXS15231B(bus, GFX_NOT_DEFINED, 0, false, 320, 480);
+// Framebuffer im PSRAM (~300 KB), Rotation 1 = 480x320 quer.
+Arduino_Canvas *canvas = new Arduino_Canvas(320, 480, panel, 0, 0, 1);
+
+bool s_extra[vt::MAX_ZEILEN];  // vom Cursor zusaetzlich verschmutzte Zeilen
+int s_cur_z = -1, s_cur_s = -1;
+bool s_cur_an = false;
+uint32_t s_blink_start = 0;
+uint32_t s_letzter_flush = 0;
+uint32_t s_klingel_bis = 0;
+bool s_klingel_gezeigt = false;
+bool s_info = false;
+bool s_info_gezeichnet = false;
+bool s_rand_loeschen = true;
+
+int zeilenHoehe(const vt::Terminal &t) { return LCD_HEIGHT / t.zeilen(); }
+int obenRand(const vt::Terminal &t) { return (LCD_HEIGHT - zeilenHoehe(t) * t.zeilen()) / 2; }
+
+// Direkter Zugriff auf den Framebuffer: Arduino_Canvas legt bei Rotation 1
+// den logischen Punkt (x,y) an fb[x * 320 + (319 - y)] ab (writePixelPreclipped
+// in Arduino_Canvas.cpp, Fassung 1.6.0). Das wird beim Start mit einem
+// gezeichneten Probepunkt geprueft; stimmt es nicht, laeuft alles ueber
+// drawPixel() (langsamer, aber richtig).
+bool s_direkt = false;
+
+inline void punkt(uint16_t *fb, int x, int y, uint16_t farbe) {
+  if (s_direkt)
+    fb[(int32_t)x * LCD_HEIGHT + (LCD_HEIGHT - 1 - y)] = farbe;
+  else
+    canvas->drawPixel(x, y, farbe);
+}
+
+void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
+  const vt::Zelle &c = t.zelle(z, s);
+  uint8_t vg = c.vg == vt::FARBE_STD ? VG_STD : c.vg;
+  const uint8_t hg = c.hg == vt::FARBE_STD ? HG_STD : c.hg;
+  if (c.attr & vt::A_HALB) vg = vg >= 8 ? vg - 8 : (vg == 7 ? 8 : vg);
+  // Fett und Blinken werden hell dargestellt (Blinken gibt es nicht).
+  if ((c.attr & (vt::A_FETT | vt::A_BLINK)) && vg < 8) vg += 8;
+  uint16_t fgc = PALETTE[vg];
+  uint16_t bgc = PALETTE[hg];
+  const bool invers = ((c.attr & vt::A_INVERS) != 0) ^ t.bildInvers() ^ cursor;
+  if (invers) {
+    const uint16_t x = fgc;
+    fgc = bgc;
+    bgc = x;
+  }
+  const int zh = zeilenHoehe(t);
+  const int x0 = s * ZELLE_B;
+  const int y0 = obenRand(t) + z * zh;
+  const uint8_t g = (c.attr & vt::A_VERSTECKT) ? ' ' : c.glyph;
+  const int oben = (zh - 8) / 2;  // Leerraum ueber dem 8 px hohen Glyph
+  // Rahmen- und Blockzeichen (CP437 0xB0..0xDF) reichen bis an den
+  // Zellenrand, damit Linien ohne Luecken durchlaufen: die 6. Spalte
+  // wiederholt die 5., die Zeilen ueber/unter dem Glyph wiederholen dessen
+  // obere/untere Zeile.
+  const bool rahmen = g >= 0xB0 && g <= 0xDF;
+  const int unterstrich = (c.attr & vt::A_UNTERSTR) ? (zh >= 10 ? oben + 8 : zh - 1) : -1;
+  uint16_t *fb = canvas->getFramebuffer();
+  for (int cx = 0; cx < ZELLE_B; ++cx) {
+    uint8_t spalte = 0;
+    if (cx < 5)
+      spalte = pgm_read_byte(&font[g * 5 + cx]);
+    else if (rahmen)
+      spalte = pgm_read_byte(&font[g * 5 + 4]);
+    for (int ry = 0; ry < zh; ++ry) {
+      bool an;
+      if (ry < oben)
+        an = rahmen && (spalte & 0x01);
+      else if (ry >= oben + 8)
+        an = rahmen && (spalte & 0x80);
+      else
+        an = (spalte >> (ry - oben)) & 1;
+      if (ry == unterstrich) an = true;
+      punkt(fb, x0 + cx, y0 + ry, an ? fgc : bgc);
+    }
+  }
+}
+
+void infoZeile(const char *zeile, void *ctx) {
+  int *y = static_cast<int *>(ctx);
+  canvas->setCursor(4, *y);
+  canvas->print(zeile);
+  *y += 10;
+}
+
+void infoZeichnen() {
+  canvas->fillScreen(PALETTE[0]);
+  canvas->setTextSize(1);
+  canvas->setTextColor(PALETTE[14]);
+  int y = 4;
+  infoZeilen(infoZeile, &y, true);
+  canvas->setTextColor(PALETTE[11]);
+  canvas->setCursor(4, LCD_HEIGHT - 12);
+  canvas->print("Antippen oder BOOT-Taste: zurueck zum Terminal");
+}
+
+}  // namespace
+
+void anzeigeHelligkeit(uint8_t prozent) {
+  if (prozent > 100) prozent = 100;
+  const uint32_t max = (1u << BL_PWM_BITS) - 1u;
+  ledcWrite(BL_PWM_KANAL, (uint32_t)prozent * max / 100u);
+}
+
+void anzeigeInit(uint8_t helligkeit_prozent) {
+  ledcSetup(BL_PWM_KANAL, BL_PWM_HZ, BL_PWM_BITS);
+  ledcAttachPin(LCD_BL_PIN, BL_PWM_KANAL);
+  anzeigeHelligkeit(helligkeit_prozent);
+  if (!canvas->begin()) Serial.println("[anzeige] canvas->begin() fehlgeschlagen (PSRAM?)");
+  canvas->fillScreen(PALETTE[0]);
+  canvas->setTextWrap(false);
+  canvas->setTextSize(1);
+  // Probepunkt fuer den direkten Framebuffer-Zugriff (siehe punkt())
+  uint16_t *fb = canvas->getFramebuffer();
+  if (fb != nullptr) {
+    canvas->drawPixel(3, 5, 0xFFFF);
+    s_direkt = fb[3 * LCD_HEIGHT + (LCD_HEIGHT - 1 - 5)] == 0xFFFF;
+    canvas->drawPixel(3, 5, PALETTE[0]);
+  }
+  Serial.printf("[anzeige] Framebuffer %s\r\n",
+                s_direkt ? "direkt beschrieben" : "ueber drawPixel() (Lage weicht ab)");
+  canvas->flush();
+}
+
+void anzeigeAllesNeu(vt::Terminal &t) {
+  s_rand_loeschen = true;
+  t.allesGeaendert();
+}
+
+void anzeigeKlingel() { s_klingel_bis = millis() + VT_KLINGEL_MS; }
+
+void anzeigeInfo(bool an) {
+  s_info = an;
+  s_info_gezeichnet = false;
+  if (!an) s_rand_loeschen = true;
+}
+
+bool anzeigeInfoAktiv() { return s_info; }
+
+void anzeigeZeichnen(vt::Terminal &t) {
+  const uint32_t jetzt = millis();
+  if (jetzt - s_letzter_flush < VT_FLUSH_MS) return;
+
+  if (s_info) {
+    // Die Info-Seite einmal je Sekunde auffrischen (Zaehler, USB-Zustand).
+    if (!s_info_gezeichnet || jetzt - s_letzter_flush >= 1000) {
+      infoZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_info_gezeichnet = true;
+    }
+    return;
+  }
+
+  bool etwas = false;
+  if (s_rand_loeschen) {
+    canvas->fillScreen(PALETTE[t.bildInvers() ? VG_STD : HG_STD]);
+    t.allesGeaendert();
+    s_rand_loeschen = false;
+    etwas = true;
+  }
+
+  // Cursor: bei jeder Bewegung sichtbar neu anfangen zu blinken.
+  const int cz = t.cursorZeile(), cs = t.cursorSpalte();
+  if (cz != s_cur_z || cs != s_cur_s) s_blink_start = jetzt;
+  const bool phase = ((jetzt - s_blink_start) / VT_CURSOR_BLINK_MS) % 2 == 0;
+  const bool cur_an = t.cursorSichtbar() && phase;
+  if (cz != s_cur_z || cs != s_cur_s || cur_an != s_cur_an) {
+    if (s_cur_z >= 0 && s_cur_z < t.zeilen()) s_extra[s_cur_z] = true;
+    s_extra[cz] = true;
+  }
+
+  for (int z = 0; z < t.zeilen(); ++z) {
+    if (!t.zeileGeaendert(z) && !s_extra[z]) continue;
+    for (int s = 0; s < t.spalten(); ++s) zelleZeichnen(t, z, s, cur_an && z == cz && s == cs);
+    s_extra[z] = false;
+    etwas = true;
+  }
+  t.geaendertLoeschen();
+  s_cur_z = cz;
+  s_cur_s = cs;
+  s_cur_an = cur_an;
+
+  // Sichtbare Klingel: gelber Rahmen, danach alles neu
+  const bool klingel = (int32_t)(s_klingel_bis - jetzt) > 0;
+  if (klingel && !s_klingel_gezeigt) {
+    canvas->drawRect(0, 0, LCD_WIDTH, LCD_HEIGHT, PALETTE[11]);
+    canvas->drawRect(1, 1, LCD_WIDTH - 2, LCD_HEIGHT - 2, PALETTE[11]);
+    s_klingel_gezeigt = true;
+    etwas = true;
+  } else if (!klingel && s_klingel_gezeigt) {
+    s_klingel_gezeigt = false;
+    s_rand_loeschen = true;  // Rahmen liegt teils im Rand, teils in Zellen
+  }
+
+  if (etwas) {
+    canvas->flush();
+    s_letzter_flush = jetzt;
+  }
+}
