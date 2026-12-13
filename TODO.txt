@@ -46,7 +46,9 @@ Hardware: JC3248W535C am Rechner
     Entscheidung 2026-12-13 auf die Frage "Soll ich die BLE-Tastatur in
     ESP-VT100 einbauen?": "Ja, einbauen". Gebaut in 0.3.0
     (src/bt_tastatur.cpp, src/tasten.cpp); Tastenuebersetzung im Host-Test,
-    die Funkseite NOCH NIE mit einer Tastatur gelaufen. Zu pruefen:
+    die Funkseite NOCH NIE mit einer Tastatur gelaufen. Vorhandene
+    Tastatur: Cherry DW 9000 Slim (Datenblatt: Bluetooth 4.0 Low Energy;
+    Set mit Maus -- die Maus beim Koppeln ausgeschaltet lassen). Zu pruefen:
     - Info-Seite, Knopf "Tastatur koppeln" (oder "bt koppeln"), Tastatur in
       den Kopplungsmodus: wird sie gefunden, erscheint der PIN gross, klappt
       die Kopplung mit PIN + Enter? Konsole zeigt "[bt] ..."-Zeilen.
