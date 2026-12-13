@@ -82,6 +82,10 @@ class Terminal {
   bool cursorTastenAnwendung() const { return cursor_anw_; }  // DECCKM
   bool blockAnwendung() const { return block_anw_; }           // DECKPAM
   bool zeilenvorschubModus() const { return lnm_; }            // LNM
+  // Einstellung "LF im Empfang = CR+LF" (fuer Gegenstellen, die nur LF
+  // schicken). Anders als LNM uebersteht sie reset() und ESC c.
+  void lfMitCr(bool an) { lf_cr_ = an; }
+  bool lfMitCr() const { return lf_cr_; }
 
   // Geaenderte Zeilen seit dem letzten loeschen
   bool zeileGeaendert(int z) const { return dirty_[z]; }
@@ -148,6 +152,7 @@ class Terminal {
   // Modi
   bool origin_ = false, autowrap_ = true, cursor_an_ = true;
   bool einfuegen_ = false, lnm_ = false, scr_invers_ = false;
+  bool lf_cr_ = false;
   bool utf8_ = true;
   bool cursor_anw_ = false, block_anw_ = false;
 

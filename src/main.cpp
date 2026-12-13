@@ -15,6 +15,7 @@
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
+#include "konfig.h"
 #include "konsole.h"
 #include "net.h"
 #include "touch.h"
@@ -44,7 +45,7 @@ void setup() {
 
   einstellungenLaden();
   g_term.groesse(VT_SPALTEN, g_einst.zeilen);
-  g_term.utf8(g_einst.utf8);
+  konfigAnwenden();
   g_term.antwortRueckruf(antwort, nullptr);
   g_term.klingelRueckruf(klingel, nullptr);
 
@@ -61,7 +62,7 @@ void setup() {
   char kopf[256];
   snprintf(kopf, sizeof(kopf),
            "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Wischen: Info-, WLAN- und Steckerseite. USB-Konsole \"help\", Web http://" GERAETE_NAME ".local\r\n"
+           "Wischen: Info, Einstellungen, WLAN, Stecker. Konsole \"help\", Web " GERAETE_NAME ".local\r\n"
            "BLE-Tastatur: Info-Seite, Knopf \"Tastatur koppeln\".\r\n\r\n",
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
@@ -83,7 +84,8 @@ void loop() {
   // auch bei Dauerempfang drankommen.
   uartPumpe(g_term, 4096);
   btLoop(g_term);
-  // Wischen nach links = naechste Seite (Terminal -> Info -> Stecker),
+  // Wischen nach links = naechste Seite (Terminal -> Info -> Einstellungen
+  // -> WLAN -> Stecker),
   // nach rechts = vorige; Antippen: vom Terminal zur Info-Seite, von jeder
   // anderen Seite zurueck zum Terminal -- ausser auf dem Knopf "Tastatur
   // koppeln" der Info-Seite; BOOT-Taste = naechste Seite.
@@ -100,6 +102,8 @@ void loop() {
       touchTippOrt(x, y);
       if (anzeigeKoppelnKnopf(x, y))
         btKoppeln();
+      else if (anzeigeEinstTipp(x, y))
+        ;  // Einstellungsseite: Tippen aendert Werte, bleibt auf der Seite
       else
         anzeigeSeite(anzeigeSeite() == Seite::TERMINAL ? Seite::INFO : Seite::TERMINAL);
       break;

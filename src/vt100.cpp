@@ -350,7 +350,7 @@ void Terminal::steuerzeichen(uint8_t b) {
     case 0x0B:
     case 0x0C:
       zeilenvorschub();
-      if (lnm_) cs_ = 0;
+      if (lnm_ || lf_cr_) cs_ = 0;
       wrapnext_ = false;
       break;
     case 0x0D:

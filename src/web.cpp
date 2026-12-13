@@ -176,8 +176,8 @@ void handleBildschirmText() {
 void handleSenden() {
   if (!schreibenErlaubt()) return;
   const String t = server.arg("text");
-  uartSenden(reinterpret_cast<const uint8_t *>(t.c_str()), t.length());
-  uartSenden(reinterpret_cast<const uint8_t *>("\r"), 1);
+  uartEingabe(reinterpret_cast<const uint8_t *>(t.c_str()), t.length());
+  uartEingabe(reinterpret_cast<const uint8_t *>(g_einst.enter_crlf ? "\r\n" : "\r"), g_einst.enter_crlf ? 2 : 1);
   logPrintf("[web] %u Zeichen + CR gesendet", (unsigned)t.length());
   server.sendHeader("Location", "/");
   server.send(303, "text/plain", "gesendet");
@@ -457,8 +457,8 @@ void aktion(EmbApiAktion &a, const char *id, const char *name, EmbApiTyp typ,
 
 const char *tuSenden(const EmbApiArg &a) {
   if (!a.text) return "Text fehlt";
-  uartSenden(reinterpret_cast<const uint8_t *>(a.text), strlen(a.text));
-  uartSenden(reinterpret_cast<const uint8_t *>("\r"), 1);
+  uartEingabe(reinterpret_cast<const uint8_t *>(a.text), strlen(a.text));
+  uartEingabe(reinterpret_cast<const uint8_t *>(g_einst.enter_crlf ? "\r\n" : "\r"), g_einst.enter_crlf ? 2 : 1);
   return nullptr;
 }
 const char *tuReset(const EmbApiArg &) {

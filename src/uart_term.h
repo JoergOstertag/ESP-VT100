@@ -9,13 +9,24 @@
 struct UartStatistik {
   uint32_t rx, tx;
   uint32_t ueberlauf, rahmen, paritaet, unterbrechung;
+  uint32_t verworfen;  // Ausgabe verworfen: Gegenstelle zu lange angehalten (XOFF)
 };
 
 // (Neu) oeffnen mit den Werten aus g_einst.
 void uartStart();
 // Bis zu max Bytes vom UART in das Terminal geben; liefert die Anzahl.
 size_t uartPumpe(vt::Terminal &t, size_t max);
+// Antworten des Terminals (DA, Cursorposition) und alles, was nicht
+// eingetippt wurde. Mit XON/XOFF und angehaltener Gegenstelle landet es in
+// einem Zwischenpuffer (2 KB), bis XON kommt.
 void uartSenden(const uint8_t *p, size_t n);
+// Eingetipptes (BLE-Tastatur, Konsole "tastatur"/"senden", Web): wie
+// uartSenden, zeigt es bei lokalem Echo aber auch selbst an.
+void uartEingabe(const uint8_t *p, size_t n);
+// Gegenstelle hat XOFF geschickt und noch kein XON
+bool uartAngehalten();
+// Wir haben XOFF geschickt (Empfangspuffer fast voll)
+bool uartWirHaltenAn();
 const UartStatistik &uartStatistik();
 // Empfangene Bytes lesbar auf der USB-Konsole mitschreiben
 void uartMitlesen(bool an);

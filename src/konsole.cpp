@@ -15,6 +15,7 @@
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
+#include "konfig.h"
 #include "net.h"
 #include "uart_term.h"
 
@@ -138,6 +139,34 @@ void wifiMenueZeile(const char *z) {
   }
 }
 
+// "einst" = Liste, "einst <name> <wert>" = setzen, "einst <name>" = weiter
+void einstBefehl(char *arg) {
+  char w[24];
+  if (*arg == 0) {
+    for (int i = 0; i < konfigAnzahl(); ++i) {
+      konfigWert(i, w, sizeof(w));
+      Serial.printf("  %-10s %-14s %s\r\n", konfigKurz(i), konfigName(i), w);
+    }
+    Serial.print("einst <name> <wert> setzt, einst <name> schaltet weiter\r\n");
+    return;
+  }
+  char *wert = strchr(arg, ' ');
+  if (wert) {
+    *wert++ = 0;
+    while (*wert == ' ') ++wert;
+  }
+  const int i = konfigSuchen(arg);
+  if (i < 0) {
+    Serial.printf("Unbekannt: %s (\"einst\" zeigt alle)\r\n", arg);
+    return;
+  }
+  if (wert == nullptr || *wert == 0) {
+    konfigSchritt(i, +1);
+  } else if (const char *fehler = konfigSetzen(i, wert)) {
+    Serial.printf("%s: %s\r\n", konfigName(i), fehler);
+  }
+}
+
 void befehl(char *z) {
   // Wort und Argument trennen
   char *arg = strchr(z, ' ');
@@ -219,8 +248,11 @@ void befehl(char *z) {
     testbild();
     Serial.print("Testbild gezeichnet\r\n");
   } else if (istWort(z, "senden")) {
-    uartSenden(reinterpret_cast<const uint8_t *>(arg), strlen(arg));
-    uartSenden(reinterpret_cast<const uint8_t *>("\r"), 1);
+    uartEingabe(reinterpret_cast<const uint8_t *>(arg), strlen(arg));
+    if (g_einst.enter_crlf)
+      uartEingabe(reinterpret_cast<const uint8_t *>("\r\n"), 2);
+    else
+      uartEingabe(reinterpret_cast<const uint8_t *>("\r"), 1);
     Serial.printf("gesendet: \"%s\" + CR\r\n", arg);
   } else if (istWort(z, "tastatur")) {
     s_tastatur = true;
@@ -234,6 +266,8 @@ void befehl(char *z) {
       anzeigeSeite(Seite::TERMINAL);
     else if (istWort(arg, "info"))
       anzeigeSeite(Seite::INFO);
+    else if (istWort(arg, "einst"))
+      anzeigeSeite(Seite::EINST);
     else if (istWort(arg, "wlan"))
       anzeigeSeite(Seite::WLAN);
     else if (istWort(arg, "stecker"))
@@ -241,7 +275,7 @@ void befehl(char *z) {
     else if (*arg == 0)
       anzeigeSeiteWeiter(+1);
     else {
-      Serial.print("seite [terminal|info|wlan|stecker]\r\n");
+      Serial.print("seite [terminal|info|einst|wlan|stecker]\r\n");
       return;
     }
     Serial.printf("Display zeigt: %s\r\n", anzeigeSeitenName(anzeigeSeite()));
@@ -279,6 +313,8 @@ void befehl(char *z) {
     char b[160];
     btStatusZeile(b, sizeof(b));
     Serial.printf("%s\r\n", b);
+  } else if (istWort(z, "einst") || istWort(z, "e")) {
+    einstBefehl(arg);
   } else if (istWort(z, "wifi") || istWort(z, "w")) {
     if (*arg == 0) {
       wifiMenue();
@@ -343,9 +379,11 @@ void konsoleHilfe() {
   hilfeZeile("bt vergessen", "alle gekoppelten Tastaturen loeschen");
   hilfeZeile("bt layout us", "Tastenbelegung de (Vorgabe) oder us, gespeichert");
   hilfeZeile("bt roh an", "Tastenberichte roh hier zeigen (Fehlersuche)");
-  hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, WLAN, Stecker)");
+  hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, Einst., WLAN, Stecker)");
   hilfeZeile("seite wlan", "Display: QR-Code zum WLAN, IP und Namen");
   hilfeZeile("seite stecker", "Display: Rueckseite mit allen Steckern zeigen");
+  hilfeZeile("einst", "alle Einstellungen (auch auf der Display-Seite)");
+  hilfeZeile("einst handshake xon", "XON/XOFF; echo an, enter crlf, lf crlf, bs bs ...");
   hilfeZeile("wifi", "WLAN einrichten: Scan, WPS, vergessen, Hotspot");
   hilfeZeile("wifi Netz Passwort", "weiteres Netz in einer Zeile (-h davor = Hauptnetz)");
   hilfeZeile("netze", "gespeicherte weitere Netze (ohne Passwoerter)");
@@ -429,8 +467,17 @@ void konsoleLoop() {
         Serial.print("\r\nTastatur-Modus beendet\r\n");
         return;
       }
-      const uint8_t b = (uint8_t)c;
-      uartSenden(&b, 1);
+      // Einstellungen wie bei der BLE-Tastatur: Enter, Ruecktaste
+      uint8_t b = (uint8_t)c;
+      if (b == '\r' && g_einst.enter_crlf) {
+        uartEingabe(reinterpret_cast<const uint8_t *>("\r\n"), 2);
+        continue;
+      }
+      if (g_einst.bs_08 && b == 0x7F)
+        b = 0x08;
+      else if (!g_einst.bs_08 && b == 0x08)
+        b = 0x7F;
+      uartEingabe(&b, 1);
     }
     return;
   }

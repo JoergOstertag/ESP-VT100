@@ -27,6 +27,8 @@ struct Optionen {
   bool cursor_anwendung = false;  // DECCKM: Cursortasten ESC O A statt ESC [ A
   bool block_anwendung = false;   // DECKPAM: Ziffernblock ESC O p..y
   bool lnm = false;               // Enter sendet CR LF
+  bool backspace_bs = false;      // Ruecktaste sendet BS (08) statt DEL (7F);
+                                  //   Strg+Ruecktaste sendet jeweils das andere
 };
 
 // Wiederholung, wie sie ein PC-Tastaturtreiber macht (die Tastatur selbst

@@ -8,7 +8,8 @@ PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
-4. WLAN/OTA/Web (0.4.0) - gebaut, noch nie geflasht; erster Flash per USB
+4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA (Werkzeugfehler)
+5. Einstellungsseite (0.5.0) - am Display ansehen/antippen, XON/XOFF mit Gegenstelle
 
 Letzter Security-Scan: (noch keiner)
 Letzter Logik-Check: (noch keiner)
@@ -68,16 +69,20 @@ Hardware: JC3248W535C am Rechner
     - Fremde Tastatur ausserhalb des Kopplungsmodus: muss abgewiesen werden.
 
 [ ] 4. WLAN, OTA, Weboberflaeche (0.4.0)
-    Gebaut am 2026-12-13, Board war nicht angesteckt. Pruefen:
-    - Erster Flash per USB (flash.sh -e jc3248w535c, Kangoo-Display-2,
-      MAC 28:84:85:54:82:BC); danach Startmeldung und "info".
-    - Ohne Zugangsdaten: Hotspot esp-vt100-XXXX erscheint, Captive Portal
-      oeffnet /wifi auf dem Handy; Speichern -> Neustart -> verbunden.
-    - Konsole "wifi": Scan-Liste, Passwort als '*', Hauptnetz speichern.
-    - IP, mDNS esp-vt100.local und Reverse-DNS-Name in "info", auf der
-      Info- und WLAN-Seite; QR-Code der WLAN-Seite mit dem Handy scannen.
-    - Weboberflaeche: /, /info, /bildschirm, "senden", /ringlog,
-      /api/v1/state; /update mit Passwort.
-    - OTA: pio.sh run -e jc3248w535c_ota -t upload.
-    - WLAN und BLE-Tastatur gleichzeitig (gemeinsames Funkteil): Tasten
-      kommen ohne Aussetzer, WLAN bleibt verbunden.
+    Am 2026-12-13 per USB geflasht, im Heimnetz-WLAN, Web und
+    API antworten (CHANGES). Noch offen:
+    - Hotspot mit Captive Portal am Handy (lief nur kurz, unbenutzt).
+    - Konsole "wifi": Scan-Liste, Passwort als '*'.
+    - WLAN-Seite am Display: QR-Code mit dem Handy scannen.
+    - OTA: pio.sh run -e jc3248w535c_ota -t upload scheitert am Werkzeug
+      (global/tools/emb_ota_upload.py Zeile 70 sucht unter Windows in
+      USERPROFILE statt HOME) - nach dessen Korrektur erneut versuchen;
+      /update im Browser mit Passwort.
+    - WLAN und BLE-Tastatur gleichzeitig: Tasten ohne Aussetzer.
+    - Signal nur -85 dBm: Verbindung ueber laengere Zeit beobachten.
+
+[ ] 5. Einstellungsseite (0.5.0)
+    Geflasht, ueber die Konsole geprueft (CHANGES). Noch offen:
+    - Seite am Display ansehen: Lesbarkeit, Zeilen treffen beim Tippen.
+    - XON/XOFF mit einer echten Gegenstelle (z.B. Linux "stty ixon").
+    - Startzeile von 20:2x noch nicht geflasht (COM11 war belegt).

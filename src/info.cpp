@@ -19,6 +19,10 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   snprintf(z, sizeof(z), "Terminal: VT100, %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(),
            g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
   aus(z, ctx);
+  snprintf(z, sizeof(z), "Optionen: Handshake %s%s, Echo %s, Enter %s, LF %s, Ruecktaste %s",
+           g_einst.xonxoff ? "XON/XOFF" : "aus", uartAngehalten() ? " (angehalten)" : "", g_einst.echo ? "an" : "aus",
+           g_einst.enter_crlf ? "CR+LF" : "CR", g_einst.lf_cr ? "wie CR+LF" : "nur LF", g_einst.bs_08 ? "BS" : "DEL");
+  aus(z, ctx);
   if (netIstVerbunden())
     snprintf(z, sizeof(z), "WLAN: \"%s\", %d dBm, Kanal %d, IP %s", netSsid().c_str(), netRssi(), netKanal(),
              netIp().c_str());

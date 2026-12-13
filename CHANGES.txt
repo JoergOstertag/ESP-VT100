@@ -185,3 +185,79 @@ Verifikation:
 - NICHT geprueft: alles am Board - das Kangoo-Display war nicht
   angesteckt (am USB nur ein fremdes Board, MAC 0c:4e:a0:68:d6:bc, nicht
   geflasht). PRUEFLISTE 4.
+
+============================================================
+2026-12-13 20:29
+============================================================
+0.4.0 am Board: Flash per USB, WLAN eingerichtet, Weboberflaeche geprueft
+
+Prompt: "flashen"
+
+- Port-Pruefung COM11: ESP-VT100 0.2.0 erkannt (MAC 28:84:85:54:82:bc),
+  0.4.0 per USB geflasht. Ohne Zugangsdaten startete der offene Hotspot
+  esp-vt100-82BC (192.168.4.1), wie vorgesehen.
+- emb_wlan_setzen.py --port COM11 --alle: die zwei auf dem Rechner hinterlegten Netze als weitere
+  Accesspoints gesetzt; verbunden mit dem ersten, -85 dBm, Kanal 11,
+  IP <IP im Heimnetz>; esp-vt100.local antwortet (HTTP 200); kein
+  PTR-Eintrag im DNS.
+- /, /info, /bildschirm, /wifi, /ringlog: 200; /update: 401 (Passwort
+  verlangt, wie vorgesehen); /api/v1/state liefert JSON.
+- Die BLE-Tastatur (Cherry DW 9000) meldete sich als verbunden.
+
+============================================================
+2026-12-13 20:29
+============================================================
+0.5.0: Einstellungsseite auf dem Touch (Baudrate, Format, XON/XOFF, Echo ...)
+
+Prompt: "mache eine config seite auf dem Touch. Dort soll so was wie "echo
+ON", "Bausrate", SOft Handschake, ..."
+
+- Neue Display-Seite "Einstellungen" (nach Info): elf Zeilen
+  "Name [<] Wert [>]" - Baudrate, Datenformat, Handshake (aus/XON-XOFF),
+  lokales Echo, Enter sendet CR/CR+LF, LF im Empfang wie CR+LF,
+  Ruecktaste DEL/BS, Zeichensatz, Tastaturbelegung, Zeilen, Helligkeit.
+  Tippen aendert sofort und speichert im NVS.
+- src/konfig.{h,cpp}: dieselbe Liste fuer Display und den neuen
+  Konsolenbefehl "einst" (Liste / "einst <name> <wert>" / weiterschalten).
+- UART: XON/XOFF in beide Richtungen (empfangene XON/XOFF ausgewertet und
+  nicht angezeigt, Ausgabe bei XOFF in 2-KB-Puffer, eigenes XOFF bei 3/4
+  Fuellstand des 16-KB-Empfangspuffers); uartEingabe() fuer Eingetipptes
+  mit lokalem Echo (BLE-Tastatur, Konsole "tastatur"/"senden", Web, API).
+- vt100: lfMitCr() (uebersteht reset); tasten: backspace_bs. Host-Tests
+  dafuer ergaenzt.
+
+Verifikation: Build ohne Warnungen (RAM 28,7 %, Flash 19,3 %);
+test/host/run.sh 130 Pruefungen, 0 Fehler. Per USB geflasht (die OTA-
+Umgebung scheiterte, siehe unten): "einst" listet alle elf Werte, "seite
+einst" zeigt die Seite; Echo-Probe: "einst echo an", "senden echoprobe"
+-> "echoprobe" steht in /bildschirm.txt; Handshake an/aus geschaltet.
+NICHT geprueft: Seite AM DISPLAY ansehen und antippen, XON/XOFF mit
+echter Gegenstelle (PRUEFLISTE 5). Die zuletzt geaenderte Startzeile
+("Wischen: Info, Einstellungen, ...") ist gebaut, aber nicht geflasht:
+COM11 war von einem anderen Programm belegt.
+
+OTA-Upload (pio.sh run -e jc3248w535c_ota -t upload) scheiterte:
+"C:\Users\<name>\bin\claude\esp\global\tools\emb_ota_esphome.py: No such file".
+Ursache in global/tools/emb_ota_upload.py Zeile 70:
+os.path.expanduser("~") nimmt unter nativem Windows-Python USERPROFILE
+(C:\Users\<name>), nicht HOME (Cygwin-Home). Fremdes Projekt - gemeldet, nicht
+geaendert.
+
+============================================================
+2026-12-13 20:29
+============================================================
+Steckerseite und README: Spannungen der Anschluesse
+
+Prompt: "recherchiere online wie viuel VOlt die Ein/AUsgänge
+haben/Vertragen und schreibe das auf die Layout Übersichtsseite"
+
+Quelle: Herstellerschaltplan JC3248W535 V1.0 (Bilder im Repo
+NorthernMan54/JC3248W535EN, docs/Power_schematic.jpg und
+ESP32_schematic.jpg) und ESP32-S3-Datenblatt v2.2. Auf der Steckerseite
+(src/stecker_bild.h, doc/stecker.svg): Block "Spannungen" (alle IO 3,3 V,
+nicht 5-V-fest, max. 3,6 V; P1 RX/TX je 100 Ohm ohne Pegelwandler; P1 +5V
+Ein- und Ausgang, max. 5 V, TVS ab 6 V), dazu LiPo 1S am Akku, 5 V an
+USB-C, 3,3 V an P2/P4/microSD, BTL 5 V am Lautsprecher. README: Abschnitt
+"Spannungen" mit Quellenangabe; P1-Belegung jetzt auch durch den
+Schaltplan belegt (noch nicht gemessen). IC-Typen IP5306/NS4168 nur aus
+Pinbelegung und Forum, so gekennzeichnet. Nicht am Board nachgemessen.

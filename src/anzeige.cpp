@@ -13,6 +13,8 @@
 #include "bt_tastatur.h"
 #include "config.h"
 #include "info.h"
+#include "konfig.h"
+#include "uart_term.h"
 #include "net.h"
 #include "stecker_bild.h"
 
@@ -151,6 +153,49 @@ void infoZeichnen() {
   canvas->setTextColor(PALETTE[11]);
   canvas->setCursor(4, LCD_HEIGHT - 12);
   canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
+}
+
+// Einstellungsseite: je Einstellung eine Zeile "Name   [<]  Wert  [>]".
+constexpr int EINST_Y0 = 24, EINST_H = 26, EINST_X_LINKS = 236, EINST_X_RECHTS = 426, EINST_KNOPF_B = 48;
+constexpr int EINST_X_TEILUNG = 292;  // links davon (ab 228) = zurueck, rechts = vor
+
+void einstZeichnen() {
+  canvas->fillScreen(PALETTE[0]);
+  canvas->setTextSize(1);
+  canvas->setTextColor(PALETTE[14]);
+  canvas->setCursor(4, 6);
+  canvas->print("Einstellungen   " FW_NAME " Ver: " FW_VERSION " (" __DATE__ ")");
+  if (uartAngehalten()) {
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(330, 6);
+    canvas->print("Gegenstelle: XOFF");
+  }
+  char w[24];
+  for (int i = 0; i < konfigAnzahl(); ++i) {
+    const int y = EINST_Y0 + i * EINST_H;
+    if (i % 2 == 0) canvas->fillRect(0, y, LCD_WIDTH, EINST_H, rgb(24, 24, 32));
+    canvas->setTextSize(2);
+    canvas->setTextColor(PALETTE[7]);
+    canvas->setCursor(6, y + 5);
+    canvas->print(konfigName(i));
+    canvas->fillRoundRect(EINST_X_LINKS, y + 2, EINST_KNOPF_B, EINST_H - 4, 4, PALETTE[4]);
+    canvas->fillRoundRect(EINST_X_RECHTS, y + 2, EINST_KNOPF_B, EINST_H - 4, 4, PALETTE[4]);
+    canvas->setTextColor(PALETTE[15]);
+    canvas->setCursor(EINST_X_LINKS + 18, y + 5);
+    canvas->print("<");
+    canvas->setCursor(EINST_X_RECHTS + 18, y + 5);
+    canvas->print(">");
+    konfigWert(i, w, sizeof(w));
+    const int breite = 12 * (int)strlen(w);
+    const int mitte = (EINST_X_LINKS + EINST_KNOPF_B + EINST_X_RECHTS) / 2;
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(mitte - breite / 2, y + 5);
+    canvas->print(w);
+  }
+  canvas->setTextSize(1);
+  canvas->setTextColor(PALETTE[8]);
+  canvas->setCursor(4, LCD_HEIGHT - 9);
+  canvas->print("< > tippen aendert (sofort gespeichert)   Wischen: naechste Seite");
 }
 
 // WLAN-Seite: QR-Code zum Verbinden mit dem Netz, in dem das Geraet gerade
@@ -322,6 +367,8 @@ const char *anzeigeSeitenName(Seite s) {
       return "Terminal";
     case Seite::INFO:
       return "Info";
+    case Seite::EINST:
+      return "Einstellungen";
     case Seite::WLAN:
       return "WLAN (QR-Code)";
     case Seite::STECKER:
@@ -339,6 +386,18 @@ void anzeigeZeichnen(vt::Terminal &t) {
     // Die Info-Seite einmal je Sekunde auffrischen (Zaehler, USB-Zustand).
     if (!s_seite_gezeichnet || jetzt - s_letzter_flush >= 1000) {
       infoZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_seite_gezeichnet = true;
+    }
+    return;
+  }
+  if (s_seite == Seite::EINST) {
+    // Neu zeichnen nach jeder Aenderung (anzeigeEinstTipp setzt
+    // s_seite_gezeichnet zurueck) und einmal je Sekunde (XOFF-Anzeige,
+    // Aenderungen ueber Konsole oder Web).
+    if (!s_seite_gezeichnet || jetzt - s_letzter_flush >= 1000) {
+      einstZeichnen();
       canvas->flush();
       s_letzter_flush = jetzt;
       s_seite_gezeichnet = true;
@@ -413,4 +472,13 @@ void anzeigeZeichnen(vt::Terminal &t) {
     canvas->flush();
     s_letzter_flush = jetzt;
   }
+}
+
+bool anzeigeEinstTipp(int16_t x, int16_t y) {
+  if (s_seite != Seite::EINST) return false;
+  const int zeile = (y - EINST_Y0) / EINST_H;
+  if (y < EINST_Y0 || zeile >= konfigAnzahl() || x < EINST_X_LINKS - 8) return true;
+  konfigSchritt(zeile, x < EINST_X_TEILUNG ? -1 : +1);
+  s_seite_gezeichnet = false;
+  return true;
 }

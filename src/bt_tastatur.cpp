@@ -299,7 +299,8 @@ void btAufgabe(void *) {
   }
 }
 
-void senden(const char *d, size_t n, void *) { uartSenden(reinterpret_cast<const uint8_t *>(d), n); }
+// Eingetipptes: mit lokalem Echo, falls eingestellt
+void senden(const char *d, size_t n, void *) { uartEingabe(reinterpret_cast<const uint8_t *>(d), n); }
 
 }  // namespace
 
@@ -333,7 +334,8 @@ void btLoop(const vt::Terminal &t) {
   o.utf8 = g_einst.utf8;
   o.cursor_anwendung = t.cursorTastenAnwendung();
   o.block_anwendung = t.blockAnwendung();
-  o.lnm = t.zeilenvorschubModus();
+  o.lnm = t.zeilenvorschubModus() || g_einst.enter_crlf;
+  o.backspace_bs = g_einst.bs_08;
   const uint32_t jetzt = millis();
 
   if (s_getrennt) {

@@ -7,7 +7,8 @@
 #include "config.h"
 #include "vt100.h"
 
-Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT, false};
+Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT, false,
+                         false, false, false, false, false};
 
 uint32_t einstellungenFormatCode(const char *f) {
   struct {
@@ -40,6 +41,11 @@ void einstellungenLaden() {
   g_einst.helligkeit = p.getUChar("hell", g_einst.helligkeit);
   if (g_einst.helligkeit > 100) g_einst.helligkeit = 100;
   g_einst.layout_us = p.getBool("layout_us", g_einst.layout_us);
+  g_einst.xonxoff = p.getBool("xonxoff", g_einst.xonxoff);
+  g_einst.echo = p.getBool("echo", g_einst.echo);
+  g_einst.enter_crlf = p.getBool("enter_crlf", g_einst.enter_crlf);
+  g_einst.lf_cr = p.getBool("lf_cr", g_einst.lf_cr);
+  g_einst.bs_08 = p.getBool("bs_08", g_einst.bs_08);
   p.end();
 }
 
@@ -55,5 +61,10 @@ void einstellungenSpeichern() {
   p.putBool("utf8", g_einst.utf8);
   p.putUChar("hell", g_einst.helligkeit);
   p.putBool("layout_us", g_einst.layout_us);
+  p.putBool("xonxoff", g_einst.xonxoff);
+  p.putBool("echo", g_einst.echo);
+  p.putBool("enter_crlf", g_einst.enter_crlf);
+  p.putBool("lf_cr", g_einst.lf_cr);
+  p.putBool("bs_08", g_einst.bs_08);
   p.end();
 }

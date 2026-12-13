@@ -17,7 +17,7 @@ Formular der Weboberflaeche. Neue Firmware kommt per OTA oder im Browser.
 
 ![Rueckseite des JC3248W535C mit allen Steckern](doc/stecker.svg)
 
-Dieselbe Zeichnung zeigt das Display als dritte Wischseite. Lage und
+Dieselbe Zeichnung zeigt das Display als letzte Wischseite. Lage und
 Beschriftung sind vom Siebdruck auf dem Foto der Rueckseite abgelesen
 (`kangoo-display`, `img/board3-jc3248w535c.jpg`); die Zeichnung ist
 schematisch, nicht massstaeblich. Quelle ist `src/stecker_bild.h`,
@@ -37,6 +37,34 @@ IO5 und IO6 auf P2 sind nicht ganz frei: in `kangoo-display` gemessen
 liegt an IO5 die Akkuspannung ueber einen Teiler (1,72) und an IO6 die
 Ladeanzeige der Ladeschaltung.
 
+### Spannungen
+
+Abgelesen aus dem Herstellerschaltplan JC3248W535 V1.0 (als Bilder im
+Repository github.com/NorthernMan54/JC3248W535EN, `docs/Power_schematic.jpg`
+und `docs/ESP32_schematic.jpg`) und dem ESP32-S3-Datenblatt v2.2; am Board
+nicht nachgemessen.
+
+- Alle GPIOs (P1 RX/TX, P2, P3/P4, microSD) haben 3,3-V-Pegel und sind
+  NICHT 5-V-fest: Eingangsspannung hoechstens VDD + 0,3 V = 3,6 V
+  (Datenblatt). Ausgangsstrom je Pin typisch 40 mA (high) bzw. 28 mA (low).
+- P1 RX (GPIO44) und TX (GPIO43) gehen ueber je 100 Ohm direkt an den
+  ESP32-S3, ohne Pegelwandler. Eine RS-232-Gegenstelle (+-12 V) oder ein
+  5-V-UART braucht einen Pegelwandler.
+- P1 +5V ist Ein- UND Ausgang: ueber einen P-MOSFET (AO3401, Verpolschutz)
+  am 5-V-Netz, mit TVS-Diode SMBJ6.0CA (leitet ab etwa 6 V). Hoechstens
+  5 V anlegen. Bei USB-Versorgung liegen dort etwa 5 V minus Diodenabfall.
+- USB-C: VBUS ueber Schottky-Diode 1N5819W auf das 5-V-Netz.
+- P3 und P4 (QWIIC-Form, 1,0 mm) fuehren GND, 3,3 V, IO17 und IO18 - als
+  I2C gedacht, aber normale GPIOs; Pull-ups sind nicht eingezeichnet.
+- P2: acht GPIOs direkt am Modul, kein Versorgungspin. IO5 traegt immer
+  die Akkuspannung ueber den Teiler 33k/100k (4,2 V Akku = 3,16 V an IO5).
+- P5 Akku: 1S-LiPo (3,7 V, Ladeschluss 4,2 V). Lade-/Boost-IC laut
+  Pinbelegung und Forum ein IP5306 (nicht beschriftet); er liefert die
+  5-V-Schiene, aus der ein Abwaertswandler 3,3 V macht.
+- P6 Lautsprecher: Verstaerker mit Brueckenausgang (BTL, laut Pinbelegung
+  NS4168, nicht beschriftet) an etwa 5 V; keiner der beiden Pole liegt an
+  GND. Leistung und Mindestimpedanz: nicht gefunden.
+
 ### UART-Anschluss P1
 
 | P1-Pin | GPIO | Anschluss an die Gegenstelle |
@@ -51,9 +79,9 @@ Pegelwandler (MAX3232 o.ae.); 5-V-TTL braucht einen Spannungsteiler oder
 Pegelwandler am RX-Eingang.
 
 Dass P1 die Beschriftung RX/TX traegt, zeigt der Siebdruck. Dass dort
-GPIO44 (U0RXD) und GPIO43 (U0TXD) anliegen, stammt aus den
-Community-Angaben zum Board und ist **noch nicht am Board nachgemessen**
-(TODO). Die Pins lassen sich in `platformio.ini` ueberschreiben, z.B. fuer
+GPIO44 (U0RXD) und GPIO43 (U0TXD) ueber je 100 Ohm anliegen, zeigt der
+Herstellerschaltplan (dort heisst der Stecker P3, Netze RXD2/TXD2; siehe
+"Spannungen"); am Board ist es **noch nicht nachgemessen** (TODO). Die Pins lassen sich in `platformio.ini` ueberschreiben, z.B. fuer
 P3/P4:
 
 ```
@@ -111,21 +139,48 @@ netze                   # gespeicherte weitere Netze (ohne Passwoerter)
 netzweg 2               # weiteres Netz Nr. 2 loeschen
 coredump                # Absturzbericht vom letzten Lauf
 coredumpweg             # Absturzbericht loeschen
-seite                   # Display: naechste Seite (Terminal, Info, WLAN, Stecker)
+einst                   # alle Einstellungen (wie die Display-Seite)
+einst handshake xon     # XON/XOFF; ebenso: echo an, enter crlf, lf crlf, bs bs
+einst baud              # ohne Wert: naechster Wert
+seite                   # Display: naechste Seite (Terminal, Info, Einst., WLAN, Stecker)
+seite einst             # Display: Einstellungsseite
 seite wlan              # Display: QR-Code zum WLAN, IP und Namen
 seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
 
-Baudrate, Format, Zeilenzahl, UTF-8, Helligkeit und Tastenbelegung liegen
-im NVS und ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
+Alle Einstellungen liegen im NVS und ueberstehen einen Neustart. Vorgabe:
+115200 8N1, 80x24, UTF-8 an, Handshake aus, Echo aus, Enter = CR,
+Ruecktaste = DEL.
+
+| Einstellung   | Werte                                  | Wirkung                                    |
+|---------------|----------------------------------------|--------------------------------------------|
+| Baudrate      | 300 ... 921600                         | UART wird sofort neu geoeffnet             |
+| Datenformat   | 8N1 8N2 8E1 8O1 7N1 7E1 7O1 7E2        | ebenso                                     |
+| Handshake     | aus, XON/XOFF                          | beide Richtungen, siehe unten              |
+| Lokales Echo  | aus, an                                | Eingetipptes erscheint auch selbst         |
+| Enter sendet  | CR, CR+LF                              | Tastatur, `senden`, Web                    |
+| LF im Empfang | nur LF, wie CR+LF                      | fuer Gegenstellen, die nur LF schicken     |
+| Ruecktaste    | DEL (7F), BS (08)                      | Strg+Ruecktaste sendet das andere          |
+| Zeichensatz   | UTF-8, Latin-1                         | Empfang und Umlaute der Tastatur           |
+| Tastatur      | deutsch, US                            | Belegung der BLE-Tastatur                  |
+| Zeilen        | 10 12 16 20 24 25 30 32 36 40          | Zeilenhoehe 320 px / Zeilenzahl            |
+| Helligkeit    | 10 ... 100 %                           | Beleuchtung                                |
+
+XON/XOFF: empfangene XON/XOFF-Zeichen werden nicht angezeigt; nach XOFF
+haelt das Board seine Ausgabe an (bis 2 KB Zwischenpuffer, Ueberschuss
+wird gezaehlt) und zeigt "Gegenstelle: XOFF". Ist der eigene 16-KB-
+Empfangspuffer zu drei Vierteln voll, schickt es selbst XOFF, unter einem
+Viertel wieder XON. Hardware-Handshake (RTS/CTS) gibt es nicht: P1 hat
+nur RX und TX.
 
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
 
-Auf dem Display gibt es vier Seiten: Terminal, Info (Firmware-Stand,
+Auf dem Display gibt es fuenf Seiten: Terminal, Info (Firmware-Stand,
 Board, Einstellungen, WLAN mit IP, mDNS- und DNS-Namen, USB-Zustand,
-Zaehler, Pinbelegung), WLAN (QR-Code zum Verbinden mit dem Netz des
+Zaehler, Pinbelegung), Einstellungen (je Zeile `<` Wert `>`, Tippen
+aendert und speichert sofort), WLAN (QR-Code zum Verbinden mit dem Netz des
 Geraets bzw. seinem Hotspot, daneben IP und Namen) und Stecker
 (Rueckseite mit allen Anschluessen, siehe oben). Wischen nach links zeigt
 die naechste, nach rechts die vorige Seite; die BOOT-Taste schaltet weiter.
@@ -274,6 +329,7 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0,
 | `src/vt100.{h,cpp}`     | Terminalmodell und Parser, Arduino-frei            |
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
+| `src/konfig.cpp`        | Einstellungsliste fuer Display und Konsole         |
 | `src/konsole.cpp`       | USB-Konsole, WLAN-Menue, Testbild, Tastatur-Modus  |
 | `src/net.cpp`           | WLAN, Hotspot, WPS, mDNS, Reverse-DNS, OTA         |
 | `src/web.cpp`           | Weboberflaeche, /update, JSON-API /api/v1          |

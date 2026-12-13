@@ -168,7 +168,7 @@ size_t taste(uint8_t u, uint8_t mod, bool feststell, bool num, const Optionen &o
     case U_RUECK: {
       size_t n = 0;
       if (alt) out[n++] = 0x1B;
-      out[n++] = strg ? 0x08 : 0x7F;
+      out[n++] = (strg != opt.backspace_bs) ? 0x08 : 0x7F;
       return n;
     }
     case U_TAB: return umschalt ? text(out, "\x1b[Z") : text(out, "\t");

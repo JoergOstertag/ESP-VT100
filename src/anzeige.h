@@ -9,7 +9,7 @@
 #include "vt100.h"
 
 // Reihenfolge = Reihenfolge beim Wischen nach links
-enum class Seite : uint8_t { TERMINAL, INFO, WLAN, STECKER, ANZAHL };
+enum class Seite : uint8_t { TERMINAL, INFO, EINST, WLAN, STECKER, ANZAHL };
 
 void anzeigeInit(uint8_t helligkeit_prozent);
 void anzeigeHelligkeit(uint8_t prozent);
@@ -27,3 +27,6 @@ void anzeigeSeiteWeiter(int schritt);
 const char *anzeigeSeitenName(Seite s);
 // Info-Seite: liegt (x,y) auf dem Knopf "Tastatur koppeln"?
 bool anzeigeKoppelnKnopf(int16_t x, int16_t y);
+// Einstellungsseite: Tippen auf < oder > einer Zeile aendert den Wert.
+// true = Tippen lag auf der Einstellungsseite (auch neben den Knoepfen).
+bool anzeigeEinstTipp(int16_t x, int16_t y);

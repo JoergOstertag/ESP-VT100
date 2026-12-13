@@ -315,6 +315,24 @@ static void test_tasten_steuerung() {
   PRUEFE(tst(0x52, 0, o) == "\x1bOA");
   PRUEFE(tst(0x59, 0, o) == "\x1bOq" && tst(0x62, 0, o) == "\x1bOp" && tst(0x58, 0, o) == "\x1bOM");
   PRUEFE(tst(0x28, 0, o) == "\r\n");
+  // Einstellung "Backspace sendet BS": Strg tauscht wieder
+  o.backspace_bs = true;
+  PRUEFE(tst(0x2A, 0, o) == "\x08" && tst(0x2A, M_LSTRG, o) == "\x7f");
+}
+
+// Einstellung "LF im Empfang = CR+LF": wirkt ohne LNM und uebersteht reset
+static void test_lf_mit_cr() {
+  vt::Terminal t;
+  t.feed("ab\ncd");
+  PRUEFE(t.cursorZeile() == 1 && t.cursorSpalte() == 4);
+  t.lfMitCr(true);
+  t.feed("\x1b" "c");
+  PRUEFE(t.lfMitCr());
+  t.feed("ab\ncd");
+  PRUEFE(t.cursorZeile() == 1 && t.cursorSpalte() == 2);
+  t.lfMitCr(false);
+  t.feed("\n");
+  PRUEFE(t.cursorSpalte() == 2);
 }
 
 static std::string gesendet;
@@ -391,6 +409,7 @@ int main() {
   test_tasten_us();
   test_tasten_steuerung();
   test_tastatur_berichte();
+  test_lf_mit_cr();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }
