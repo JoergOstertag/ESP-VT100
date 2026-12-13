@@ -31,3 +31,28 @@ Verifikation:
 - NICHT auf dem Board gelaufen: an joergo war kein Board angesteckt.
   Ungeprueft sind damit Display-Ausgabe, Touch, UART-Pins 44/43 am
   Stecker und die Lage des Framebuffers (siehe TODO.txt, Pruefliste).
+
+============================================================
+2026-12-13 16:15
+============================================================
+0.1.0 erstmals auf ein Board geflasht (Kangoo-Display-2).
+
+Prompt: "Es ist das Kangoo2 Display Board angesteckt. Bitte flashe die VT100 Emulation dort drauf. Du darfst das überschreiben"
+
+Zuerst hing nur COM12 am Rechner -- per "info" als Teleskop-Kiste
+(ESP32-C3) erkannt, NICHT geflasht. Nach dem Anstecken des Displays: COM11,
+dort lief kangoo-display (AXS15231B-Touch antwortet). Mit
+"pio run -e jc3248w535c -t upload --upload-port COM11" ueberschrieben
+(397696 Byte, Hash geprueft).
+
+Am Geraet ueber die USB-Konsole bestaetigt:
+- Ver: 0.1.0 (Dec 13 2026 16:08:50), Board JC3248W535C, Chip ESP32-S3,
+  16 MB Flash, PSRAM 8 MB erkannt.
+- "[anzeige] Framebuffer direkt beschrieben" -- die angenommene Lage im
+  Framebuffer stimmt.
+- "[touch] AXS15231B (I2C 0x3B): antwortet".
+- "test" und "senden hallo" laufen (79 Sequenzen ausgewertet, 0 nicht
+  unterstuetzt; 6 Byte gesendet).
+Kein WLAN, also keine IP und kein DNS-Name.
+Nicht geprueft: das Bild selbst (niemand hat hingesehen), Antippen,
+UART-Stecker -- bleibt in TODO 1.

@@ -7,7 +7,7 @@ UEBERSICHT
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
-1. Erster Lauf am Board - Display, Touch, UART 44/43, Framebuffer-Lage
+1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Antippen, UART 44/43
 
 Letzter Security-Scan: (noch keiner)
 Letzter Logik-Check: (noch keiner)
@@ -30,11 +30,12 @@ PRUEFLISTE
 
 Hardware: JC3248W535C am Rechner
 --------------------------------
-[ ] 1. Erster Lauf am Board (0.1.0 nur gebaut, nie geflasht)
-    - Startmeldung: "[anzeige] Framebuffer direkt beschrieben" erwartet;
-      steht dort "ueber drawPixel()", stimmt die angenommene Lage nicht
-      (dann langsamer, aber richtig).
-    - Befehl "test": Farben, Unterstreichung, Rahmen ohne Luecken, Umlaute.
+[ ] 1. Erster Lauf am Board
+    Am 2026-12-13 auf das Kangoo-Display-2 (COM11 an joergo) geflasht:
+    Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,
+    Konsole und "senden" laufen (siehe CHANGES). Noch offen:
+    - Befehl "test" AM DISPLAY ansehen: Farben, Unterstreichung, Rahmen
+      ohne Luecken, Umlaute, Lage/Drehung des Bildes.
     - UART: GPIO43 mit GPIO44 brücken, "senden hallo" muss auf dem Display
       erscheinen; dann am UART-Stecker nachmessen, ob 43/44 wirklich dort
       liegen (Belegung nur aus Community-Angaben).
