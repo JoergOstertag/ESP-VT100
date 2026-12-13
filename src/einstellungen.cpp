@@ -28,7 +28,10 @@ void einstellungenLaden() {
     Serial.println("[einst] NVS leer -- Vorgaben");
     return;
   }
+  // Gespeicherte Werte wie die Konsoleneingabe pruefen: ein kaputter
+  // Eintrag (z.B. 0) faellt auf die Vorgabe zurueck.
   g_einst.baud = p.getULong("baud", g_einst.baud);
+  if (g_einst.baud < VT_BAUD_MIN || g_einst.baud > VT_BAUD_MAX) g_einst.baud = VT_BAUD_VORGABE;
   String f = p.getString("format", g_einst.format);
   if (einstellungenFormatCode(f.c_str()) != 0) {
     strncpy(g_einst.format, f.c_str(), sizeof(g_einst.format) - 1);
@@ -38,7 +41,7 @@ void einstellungenLaden() {
   if (g_einst.zeilen < vt::MIN_ZEILEN || g_einst.zeilen > vt::MAX_ZEILEN) g_einst.zeilen = VT_ZEILEN_VORGABE;
   g_einst.utf8 = p.getBool("utf8", g_einst.utf8);
   g_einst.helligkeit = p.getUChar("hell", g_einst.helligkeit);
-  if (g_einst.helligkeit > 100) g_einst.helligkeit = 100;
+  if (g_einst.helligkeit < 1 || g_einst.helligkeit > 100) g_einst.helligkeit = BL_VORGABE_PROZENT;
   p.end();
 }
 

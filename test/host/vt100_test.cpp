@@ -228,6 +228,73 @@ static void test_groesse_und_reset() {
   PRUEFE(zeile(t, 0) == "");
 }
 
+// 0.2.1: Unterkante des Rollbereichs hinter der letzten Zeile wird wie bei
+// xterm begrenzt statt die Sequenz zu verwerfen.
+static void test_rollbereich_begrenzt() {
+  vt::Terminal t;
+  neu(t);
+  t.groesse(80, 20);
+  t.feed("Status\x1b[2;24r");  // Programm rechnet mit 24 Zeilen
+  t.feed("\x1b[20;1HA\r\nB");  // LF in der letzten Zeile rollt nur 2..20
+  PRUEFE(zeile(t, 0) == "Status");
+  PRUEFE(zeile(t, 18) == "A");
+  PRUEFE(zeile(t, 19) == "B");
+  // Oberkante nicht vor Unterkante: weiterhin verworfen
+  t.feed("\x1b[30;40r\x1b[1;1H\x1b[20;1H\n");
+  PRUEFE(zeile(t, 0) == "Status");
+}
+
+// 0.2.1: CHT mit riesiger Anzahl endet am rechten Rand (und ist schnell).
+static void test_cht_begrenzt() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\x1b[999999IX");
+  PRUEFE(t.zelle(0, 79).glyph == 'X');
+  t.feed("\r\x1b[2IY");
+  PRUEFE(t.zelle(0, 16).glyph == 'Y');
+}
+
+// 0.2.1: ungueltiges UTF-8 wird zu '?', nie zu einem Steuerzeichen-Glyph.
+static void test_utf8_ungueltig() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\xc0\x80|\xc1\xbf|\xe0\x80\x80|\xed\xa0\x80|\xf5\x80|\xf4\x90\x80\x80|");
+  // C0/C1/F5 sind ungueltige Startbytes, das folgende 80/BF ein verwaistes
+  // Folgebyte: je ein '?'. Ueberlang (E0 80 80), Surrogat (ED A0 80) und
+  // > U+10FFFF (F4 90 80 80) sind vollstaendige, aber verbotene Folgen: ein '?'.
+  PRUEFE(zeile(t, 0) == "??|??|?|?|??|?|");
+  t.feed("\r\n\xc3\xa4");  // gueltiges ae bleibt
+  PRUEFE(t.zelle(1, 0).glyph == 0x84);
+}
+
+// 0.2.1: SGR 38/48 in der Doppelpunkt-Form (mit und ohne Farbraum-Kennung)
+static void test_sgr_doppelpunkt() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\x1b[38:2::255:0:0mA");     // Farbraum leer
+  PRUEFE(t.zelle(0, 0).vg == 9);
+  t.feed("\x1b[38:2:0:0:255mB");      // ohne Farbraum
+  PRUEFE(t.zelle(0, 1).vg == 12);
+  t.feed("\x1b[48:5:2;1mC");          // 256er-Index, danach fett
+  PRUEFE(t.zelle(0, 2).hg == 2);
+  PRUEFE(t.zelle(0, 2).attr & vt::A_FETT);
+  t.feed("\x1b[0;38;2;0;255;0;4mD");  // Semikolon-Form unveraendert
+  PRUEFE(t.zelle(0, 3).vg == 10);
+  PRUEFE(t.zelle(0, 3).attr & vt::A_UNTERSTR);
+}
+
+// 0.2.1: die letzte unbekannte Sequenz ist druckbar gemacht
+static void test_unbekannt_druckbar() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\x1b[\xc3z");  // Byte >= 0x80 in einer CSI-Sequenz
+  const char *u = t.statistik().letzte_unbekannt;
+  bool ok = true;
+  for (const char *c = u; *c; ++c) ok = ok && *c >= 0x20 && *c < 0x7F;
+  PRUEFE(ok);
+  PRUEFE(strncmp(u, "ESC[?", 5) == 0);
+}
+
 int main() {
   test_text_und_crlf();
   test_cup_und_loeschen();
@@ -242,6 +309,11 @@ int main() {
   test_tabs_und_einfuegen();
   test_origin_und_speichern();
   test_groesse_und_reset();
+  test_rollbereich_begrenzt();
+  test_cht_begrenzt();
+  test_utf8_ungueltig();
+  test_sgr_doppelpunkt();
+  test_unbekannt_druckbar();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }

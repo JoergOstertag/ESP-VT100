@@ -58,6 +58,12 @@ void hilfeZeile(const char *befehl, const char *text) { Serial.printf("  %-22s #
 bool istWort(const char *a, const char *b) { return strcasecmp(a, b) == 0; }
 
 void befehl(char *z) {
+  // Leerzeichen am Ende entfernen: "format 7E1 " oder "utf8 an " sollen
+  // genauso wirken wie ohne (Vergleiche sind exakt, siehe istWort()).
+  size_t l = strlen(z);
+  while (l > 0 && z[l - 1] == ' ') z[--l] = 0;
+  // Fuehrende Leerzeichen ebenso
+  while (*z == ' ') ++z;
   // Wort und Argument trennen
   char *arg = strchr(z, ' ');
   if (arg) {
@@ -74,8 +80,8 @@ void befehl(char *z) {
   } else if (istWort(z, "baud")) {
     if (*arg) {
       const long b = atol(arg);
-      if (b < 300 || b > 2000000) {
-        Serial.print("Baudrate 300..2000000 erwartet\r\n");
+      if (b < (long)VT_BAUD_MIN || b > (long)VT_BAUD_MAX) {
+        Serial.printf("Baudrate %lu..%lu erwartet\r\n", VT_BAUD_MIN, VT_BAUD_MAX);
         return;
       }
       g_einst.baud = (uint32_t)b;

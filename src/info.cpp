@@ -32,9 +32,12 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   }
   const UartStatistik &u = uartStatistik();
   const vt::Statistik &s = g_term.statistik();
-  snprintf(z, sizeof(z), "UART: empfangen %lu, gesendet %lu Bytes; Fehler: Ueberlauf %lu, Rahmen %lu, Paritaet %lu",
-           (unsigned long)u.rx, (unsigned long)u.tx, (unsigned long)u.ueberlauf, (unsigned long)u.rahmen,
-           (unsigned long)u.paritaet);
+  // Zwei Zeilen, damit beide auf das Display passen (80 Zeichen)
+  snprintf(z, sizeof(z), "UART: empfangen %lu, gesendet %lu Bytes", (unsigned long)u.rx, (unsigned long)u.tx);
+  aus(z, ctx);
+  snprintf(z, sizeof(z), "UART-Fehler: Ueberlauf %lu, Rahmen %lu, Paritaet %lu, Unterbrechung %lu",
+           (unsigned long)u.ueberlauf, (unsigned long)u.rahmen, (unsigned long)u.paritaet,
+           (unsigned long)u.unterbrechung);
   aus(z, ctx);
   snprintf(z, sizeof(z), "Sequenzen: %lu ausgewertet, %lu nicht unterstuetzt%s%s", (unsigned long)s.sequenzen,
            (unsigned long)s.unbekannt, s.unbekannt ? " (zuletzt " : "", s.unbekannt ? s.letzte_unbekannt : "");

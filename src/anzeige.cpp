@@ -45,6 +45,9 @@ bool s_klingel_gezeigt = false;
 Seite s_seite = Seite::TERMINAL;
 bool s_seite_gezeichnet = false;
 bool s_rand_loeschen = true;
+// false, wenn canvas->begin() scheiterte (kein PSRAM): dann gibt es keinen
+// Framebuffer, und jedes Zeichnen schriebe ueber einen Nullzeiger.
+bool s_anzeige_ok = false;
 
 int zeilenHoehe(const vt::Terminal &t) { return LCD_HEIGHT / t.zeilen(); }
 int obenRand(const vt::Terminal &t) { return (LCD_HEIGHT - zeilenHoehe(t) * t.zeilen()) / 2; }
@@ -110,11 +113,29 @@ void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
   }
 }
 
+// Eine Info-Zeile ausgeben; was nicht in die Displaybreite passt
+// (4 px Rand, 6 px je Zeichen = 79 Zeichen), wird eingerueckt umbrochen
+// statt abgeschnitten (z.B. die Board-Zeile).
 void infoZeile(const char *zeile, void *ctx) {
   int *y = static_cast<int *>(ctx);
-  canvas->setCursor(4, *y);
-  canvas->print(zeile);
-  *y += 10;
+  constexpr int ERSTE = (LCD_WIDTH - 4) / ZELLE_B;  // 79
+  constexpr int FOLGE = ERSTE - 2;                  // 2 Zeichen Einzug
+  size_t rest = strlen(zeile);
+  int x = 4, breite = ERSTE;
+  char stueck[ERSTE + 1];
+  while (true) {
+    const size_t n = rest < (size_t)breite ? rest : (size_t)breite;
+    memcpy(stueck, zeile, n);
+    stueck[n] = 0;
+    canvas->setCursor(x, *y);
+    canvas->print(stueck);
+    *y += 10;
+    zeile += n;
+    rest -= n;
+    if (rest == 0) break;
+    x = 4 + 2 * ZELLE_B;
+    breite = FOLGE;
+  }
 }
 
 void infoZeichnen() {
@@ -173,17 +194,20 @@ void anzeigeInit(uint8_t helligkeit_prozent) {
   ledcSetup(BL_PWM_KANAL, BL_PWM_HZ, BL_PWM_BITS);
   ledcAttachPin(LCD_BL_PIN, BL_PWM_KANAL);
   anzeigeHelligkeit(helligkeit_prozent);
-  if (!canvas->begin()) Serial.println("[anzeige] canvas->begin() fehlgeschlagen (PSRAM?)");
+  if (!canvas->begin() || canvas->getFramebuffer() == nullptr) {
+    Serial.println("[anzeige] canvas->begin() fehlgeschlagen (PSRAM?) -- Display bleibt aus");
+    s_anzeige_ok = false;
+    return;
+  }
+  s_anzeige_ok = true;
   canvas->fillScreen(PALETTE[0]);
   canvas->setTextWrap(false);
   canvas->setTextSize(1);
   // Probepunkt fuer den direkten Framebuffer-Zugriff (siehe punkt())
   uint16_t *fb = canvas->getFramebuffer();
-  if (fb != nullptr) {
-    canvas->drawPixel(3, 5, 0xFFFF);
-    s_direkt = fb[3 * LCD_HEIGHT + (LCD_HEIGHT - 1 - 5)] == 0xFFFF;
-    canvas->drawPixel(3, 5, PALETTE[0]);
-  }
+  canvas->drawPixel(3, 5, 0xFFFF);
+  s_direkt = fb[3 * LCD_HEIGHT + (LCD_HEIGHT - 1 - 5)] == 0xFFFF;
+  canvas->drawPixel(3, 5, PALETTE[0]);
   Serial.printf("[anzeige] Framebuffer %s\r\n",
                 s_direkt ? "direkt beschrieben" : "ueber drawPixel() (Lage weicht ab)");
   canvas->flush();
@@ -224,6 +248,10 @@ const char *anzeigeSeitenName(Seite s) {
 }
 
 void anzeigeZeichnen(vt::Terminal &t) {
+  if (!s_anzeige_ok) {
+    t.geaendertLoeschen();  // nichts zu zeichnen; Terminal laeuft weiter
+    return;
+  }
   const uint32_t jetzt = millis();
   if (jetzt - s_letzter_flush < VT_FLUSH_MS) return;
 

@@ -5,10 +5,9 @@
 
 Prompt: "erzeuge mir für das gleiche Gerät das ich auch für das Touch display beim Kangoo-display Projekt verwendet habe eine VT100 Terminal Emulation die den Input von der Seriellen Schnittstelle nimmt"
 
-Board und Treiber aus kangoo-display uebernommen (svn://nas-1/trunk/bin/
-claude/esp/kangoo-display, Environment esp32s3jc3248w535c): Board-JSON,
-QSPI-Pins, Arduino_GFX 1.6.0 mit Canvas im PSRAM, Beleuchtung GPIO1 (LEDC),
-Touch-Abfrage AXS15231B an I2C 0x3B.
+Board und Treiber aus dem Schwesterprojekt kangoo-display uebernommen
+(Environment esp32s3jc3248w535c): Board-JSON, QSPI-Pins, Arduino_GFX 1.6.0
+mit Canvas im PSRAM, Beleuchtung GPIO1 (LEDC), Touch-Abfrage AXS15231B an I2C 0x3B.
 
 Neu:
 - src/vt100.{h,cpp}: Terminalmodell und Parser (VT100 + gaengige
@@ -22,13 +21,13 @@ Neu:
 - Zeichnen direkt in den Framebuffer (Lage beim Start per Probepunkt
   geprueft, sonst drawPixel()); Rahmenzeichen bis an den Zellenrand.
 - Kein WLAN, damit kein OTA/Web/API; keine Abhaengigkeit von
-  ~/bin/claude/esp/global (GitHub-Repository soll allein bauen).
+  der gemeinsamen Bibliothek der Arbeitsumgebung (GitHub-Repository soll allein bauen).
 
 Verifikation:
-- Host-Test test/host/run.sh (Cygwin-g++ auf joergo): 61 Pruefungen, 0 Fehler.
-- pio run -e jc3248w535c (joergo, Windows): ohne Warnungen gebaut,
+- Host-Test test/host/run.sh (Cygwin-g++, Windows): 61 Pruefungen, 0 Fehler.
+- pio run -e jc3248w535c (Windows): ohne Warnungen gebaut,
   RAM 14,1 % (46168 Byte), Flash 6,1 % (397337 von 6553600 Byte).
-- NICHT auf dem Board gelaufen: an joergo war kein Board angesteckt.
+- NICHT auf dem Board gelaufen: am Rechner war kein Board angesteckt.
   Ungeprueft sind damit Display-Ausgabe, Touch, UART-Pins 44/43 am
   Stecker und die Lage des Framebuffers (siehe TODO.txt, Pruefliste).
 
@@ -39,10 +38,10 @@ Verifikation:
 
 Prompt: "Es ist das Kangoo2 Display Board angesteckt. Bitte flashe die VT100 Emulation dort drauf. Du darfst das überschreiben"
 
-Zuerst hing nur COM12 am Rechner -- per "info" als Teleskop-Kiste
-(ESP32-C3) erkannt, NICHT geflasht. Nach dem Anstecken des Displays: COM11,
+Zuerst hing nur ein anderes Board am Rechner -- per "info" als Teleskop-Kiste
+(ESP32-C3) erkannt, NICHT geflasht. Nach dem Anstecken des Displays:
 dort lief kangoo-display (AXS15231B-Touch antwortet). Mit
-"pio run -e jc3248w535c -t upload --upload-port COM11" ueberschrieben
+"pio run -e jc3248w535c -t upload --upload-port <Port>" ueberschrieben
 (397696 Byte, Hash geprueft).
 
 Am Geraet ueber die USB-Konsole bestaetigt:
@@ -83,12 +82,63 @@ Taster RST/BOOT/SW1, Modul XH-S3E N16R8, 40-pol. Display-FPC.
   aus Community-Angaben.
 
 Verifikation:
-- test/host/run.sh (Cygwin-g++, joergo): 61 Pruefungen, 0 Fehler;
+- test/host/run.sh (Cygwin-g++, Windows): 61 Pruefungen, 0 Fehler;
   doc/stecker.svg passt zur Tabelle. SVG mit ImageMagick gerendert und
   angesehen: keine Ueberschneidungen.
 - pio run -e jc3248w535c: ohne Warnungen, Flash 6,1 % (400105 Byte),
-  RAM 14,1 %. Auf das Kangoo-Display-2 (COM11) geflasht; Konsole:
+  RAM 14,1 %. Auf das Kangoo-Display-2 geflasht; Konsole:
   "Ver: 0.2.0 (Dec 13 2026 16:50:09)", "seite stecker" -> "Display zeigt:
   Stecker (Rueckseite)", "seite xyz" -> Hinweis.
 - Nicht geprueft: das Bild am Display und die Wischgesten (niemand hat
   hingesehen) -- TODO 1.
+
+============================================================
+2026-12-13 21:01
+============================================================
+0.2.1: Befunde aus Secret- und Logik-Check behoben.
+
+Prompt: "mache einen secret und logik check" / "ja, alles beheben und pushen"
+
+Secret-Check (Baum und ganze Git-Historie): keine Zugangsdaten, Schluessel,
+Tokens, SSIDs oder privaten Adressen; Autor nur mit noreply-Adresse.
+Rechnerspezifische Angaben (Rechnername, COM-Ports, interne SVN-Adresse,
+private Pfade) in README, CHANGES, TODO und platformio.ini neutral
+formuliert. CLAUDE.md (Arbeitsanweisung) und tools/project_id.conf
+(Port-Pruefung beim Flashen) bleiben, weil sie dort gebraucht werden.
+
+Behoben:
+- DECSTBM (CSI t;b r): Unterkante hinter der letzten Zeile wird wie bei
+  xterm begrenzt statt die Sequenz zu verwerfen. Vorher verlor ein
+  Programm, das mit 24 Zeilen rechnet, bei "zeilen" < 24 seinen
+  Rollbereich (Statuszeile von vi/less rollte mit).
+- CHT (CSI n I): Anzahl auf die Spaltenzahl begrenzt; "CSI 999999 I"
+  drehte die Schleife eine Million Mal (Display blockiert).
+- UTF-8: Startbytes C0/C1/F5..FF, ueberlange Folgen, Surrogate und
+  Codepunkte > U+10FFFF werden zu '?'. Vorher ergab z.B. C0 80 das Glyph
+  0x00.
+- SGR 38/48 in der Doppelpunkt-Form: "38:2::r:g:b" (leerer Farbraum) las
+  die Farbwerte um eins verschoben; Unterparameter werden jetzt als
+  solche erkannt (neu: Terminal::erweiterteFarbe()).
+- Statistik: die letzte unbekannte Sequenz wird wie dokumentiert
+  druckbar gemacht (Bytes ausserhalb 0x20..0x7E -> '?').
+- Einstellungen: Baudrate aus dem NVS wird auf 300..2000000 geprueft
+  (0 haette die automatische Baudraten-Erkennung gestartet), Helligkeit
+  0 faellt auf die Vorgabe zurueck. Grenzen in config.h (VT_BAUD_MIN/MAX),
+  Konsole benutzt dieselben.
+- Anzeige: scheitert canvas->begin() (kein PSRAM), bleibt das Display aus
+  statt ueber einen Nullzeiger zu zeichnen; Terminal und Konsole laufen.
+- Konsole: Leerzeichen vor und nach einem Befehl werden entfernt
+  ("format 7E1 " galt als unbekannt).
+- Info: UART-Zeile in Zaehler und Fehler geteilt, Unterbrechungen werden
+  jetzt angezeigt; zu lange Zeilen werden auf dem Display eingerueckt
+  umbrochen statt abgeschnitten.
+
+Verifikation:
+- test/host/run.sh (Linux-g++): 77 Pruefungen, 0 Fehler (16 neue fuer
+  die Befunde oben); doc/stecker.svg passt.
+- Fuzz-Lauf (300 x 4000 Zufallsbytes/Sequenzen, verschiedene Groessen,
+  ASan + UBSan): keine Speicher-/UB-Fehler, Cursor immer im Bild.
+- konsole.cpp, einstellungen.cpp, info.cpp mit Arduino-Attrappen
+  syntaktisch geprueft (g++ -Wall -Wextra -Wformat=2): ohne Warnungen.
+- NICHT mit PlatformIO gebaut (Registry in der Cloud-Umgebung gesperrt)
+  und NICHT auf dem Board gelaufen -- siehe TODO 4.

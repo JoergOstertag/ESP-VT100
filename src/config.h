@@ -4,7 +4,7 @@
 
 #define FW_NAME "ESP-VT100"
 // Bei jeder Aenderung zusammen mit CHANGES.txt hochzaehlen.
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.2.1"
 
 #if defined(BOARD_ESP32S3_JC3248W535C)
 #define BOARD_NAME "Sunton/Guition JC3248W535C (ESP32-S3, 3.5\" 320x480 QSPI, Touch AXS15231B)"
@@ -49,6 +49,10 @@
 #define VT_SPALTEN 80
 #define VT_ZEILEN_VORGABE 24
 #define VT_BAUD_VORGABE 115200UL
+// Erlaubte Baudraten (Konsole und Laden aus dem NVS). 0 darf nie an
+// HardwareSerial::begin() gehen: das startet die automatische Erkennung.
+#define VT_BAUD_MIN 300UL
+#define VT_BAUD_MAX 2000000UL
 // Empfangspuffer des UART: muss die Zeit eines Bildaufbaus (rund 20 ms fuer
 // 300 KB ueber QSPI) bei der hoechsten Baudrate ueberbruecken.
 #define VT_UART_PUFFER 16384

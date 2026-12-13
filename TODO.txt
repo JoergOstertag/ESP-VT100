@@ -8,10 +8,11 @@ UEBERSICHT
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
+4. 0.2.1 bauen und flashen - nur Host-Test, nicht mit pio gebaut
 
-Letzter Security-Scan: (noch keiner)
-Letzter Logik-Check: (noch keiner)
-Letzter kompletter Logik-Check: (noch keiner)
+Letzter Security-Scan: 2026-12-13 (0.2.1, Baum + Historie: keine Secrets)
+Letzter Logik-Check: 2026-12-13 (0.2.1, alle Befunde behoben)
+Letzter kompletter Logik-Check: 2026-12-13 (0.2.1, ganzer Quelltext + Fuzz)
 
 
 [ ] 2. Tastatur am Geraet
@@ -32,7 +33,7 @@ PRUEFLISTE
 Hardware: JC3248W535C am Rechner
 --------------------------------
 [ ] 1. Erster Lauf am Board
-    Am 2026-12-13 auf das Kangoo-Display-2 (COM11 an joergo) geflasht:
+    Am 2026-12-13 auf das Kangoo-Display-2 geflasht:
     Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,
     Konsole und "senden" laufen (siehe CHANGES). Noch offen:
     - Befehl "test" AM DISPLAY ansehen: Farben, Unterstreichung, Rahmen
@@ -47,3 +48,13 @@ Hardware: JC3248W535C am Rechner
     - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
       Ueberlauf-Zaehler muss 0 bleiben.
     - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.
+
+[ ] 4. 0.2.1 bauen und flashen
+    0.2.1 ist nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
+    mit "pio run -e jc3248w535c" gebaut (in der Cloud-Umgebung gesperrt).
+    Bauen (ohne Warnungen erwartet), flashen, dann pruefen:
+    - "info": Zeilen "UART:" und "UART-Fehler: ... Unterbrechung 0".
+    - Info-Seite am Display: Board-Zeile umbrochen, nichts abgeschnitten.
+    - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
+      Statuszeile bleibt stehen (DECSTBM begrenzt).
+    - "format 7E1 " (mit Leerzeichen) wird angenommen.

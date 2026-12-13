@@ -104,6 +104,9 @@ neustart                # ESP32 neu starten
 
 Baudrate, Format, Zeilenzahl, UTF-8 und Helligkeit liegen im NVS und
 ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
+Ein ungueltiger gespeicherter Wert (Baudrate ausserhalb 300..2000000,
+Helligkeit 0) faellt beim Start auf die Vorgabe zurueck. Leerzeichen vor
+und nach einem Befehl stoeren nicht.
 
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
@@ -122,18 +125,24 @@ zurueck zum Terminal. Der Empfang laeuft dabei weiter.
   Z (Kennung), `#8` (Testbild E), `(`/`)` Zeichensatz G0/G1 (ASCII, UK,
   DEC-Grafik fuer Linien)
 - CSI: Cursor A B C D E F G H f d e a \`, Loeschen J K X, Einfuegen/Loeschen
-  @ P L M, Rollen S T, Rollbereich r, Tabs I Z g, REP b, s/u, SGR m,
+  @ P L M, Rollen S T, Rollbereich r (Unterkante hinter der letzten Zeile
+  wird wie bei xterm auf die letzte Zeile begrenzt), Tabs I Z g, REP b,
+  s/u, SGR m,
   DSR n (Status, Cursorposition), DA c, DA2 `>c`, DECREQTPARM x, DECSTR
 - Modi: Einfuegen (4), LNM (20), `?5` Bild invers, `?6` Ursprung,
   `?7` Zeilenumbruch, `?25` Cursor, `?47`/`?1047`/`?1049` Zweitbild
   (vim, less, top)
-- Farben: 8 + 8 helle, 256 Farben und RGB werden auf die 16 abgebildet;
+- Farben: 8 + 8 helle, 256 Farben und RGB werden auf die 16 abgebildet
+  (Schreibweise mit `;` wie bei xterm und mit `:`, auch `38:2::r:g:b`);
   fett und blinkend erscheinen hell, halbhell dunkler
 - Zeichen: UTF-8 (oder Latin-1) wird auf den eingebauten 5x7-Font (CP437)
-  abgebildet: Umlaute, ss, Rahmen- und Blockzeichen; Unbekanntes wird `?`
+  abgebildet: Umlaute, ss, Rahmen- und Blockzeichen; Unbekanntes und
+  ungueltiges UTF-8 (ueberlange Folgen, Surrogate, > U+10FFFF) wird `?`
 - OSC/DCS (z.B. Fenstertitel) werden ueberlesen
 
-Nicht unterstuetzte Sequenzen zaehlt `info` mit der zuletzt gesehenen.
+Nicht unterstuetzte Sequenzen zaehlt `info` mit der zuletzt gesehenen
+(nicht druckbare Bytes darin als `?`). Fehlt das PSRAM, bleibt das
+Display aus; Terminal und Konsole laufen weiter.
 Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
 `stty rows 24 cols 80`.
 
@@ -143,7 +152,7 @@ Die Firmware benutzt kein WLAN; deshalb gibt es weder OTA-Update noch
 Weboberflaeche noch JSON-API. Geflasht wird per USB.
 
 Sie haengt nicht an der gemeinsamen Bibliothek unter
-`~/bin/claude/esp/global` und baut deshalb auch ausserhalb dieser
+der Arbeitsumgebung des Autors und baut deshalb auch ausserhalb dieser
 Arbeitsumgebung mit einer normalen PlatformIO-Installation.
 
 ## Bauen und flashen

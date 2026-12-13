@@ -220,9 +220,13 @@ void Terminal::feed(uint8_t b) {
         zustand_ = Zustand::CSI;
         nparams_ = 0;
         param_begonnen_ = false;
+        naechster_dp_ = false;
         privat_ = 0;
         zwischen_ = 0;
-        for (int i = 0; i < MAX_PARAM; ++i) params_[i] = 0;
+        for (int i = 0; i < MAX_PARAM; ++i) {
+          params_[i] = 0;
+          doppelpunkt_[i] = false;
+        }
       } else if (b == ']' || b == 'P' || b == 'X' || b == '^' || b == '_') {
         zustand_ = Zustand::STRING;  // OSC/DCS/SOS/PM/APC: Inhalt verwerfen
       } else if (b >= 0x20 && b <= 0x2F) {
@@ -241,14 +245,21 @@ void Terminal::feed(uint8_t b) {
     case Zustand::CSI:
       if (b >= '0' && b <= '9') {
         if (!param_begonnen_) {
-          if (nparams_ < MAX_PARAM) nparams_++;
+          if (nparams_ < MAX_PARAM) {
+            nparams_++;
+            doppelpunkt_[nparams_ - 1] = naechster_dp_;
+          }
           param_begonnen_ = true;
         }
         int &p = params_[nparams_ - 1];
         if (p < 100000) p = p * 10 + (b - '0');
       } else if (b == ';' || b == ':') {
-        if (!param_begonnen_ && nparams_ < MAX_PARAM) nparams_++;  // leerer Parameter
+        if (!param_begonnen_ && nparams_ < MAX_PARAM) {  // leerer Parameter
+          nparams_++;
+          doppelpunkt_[nparams_ - 1] = naechster_dp_;
+        }
         param_begonnen_ = false;
+        naechster_dp_ = (b == ':');
       } else if (b >= 0x3C && b <= 0x3F) {
         if (nparams_ == 0 && !param_begonnen_ && privat_ == 0)
           privat_ = b;
@@ -285,11 +296,22 @@ void Terminal::feed(uint8_t b) {
   }
   if (utf8_rest_ > 0 && (b & 0xC0) == 0x80) {
     utf8_cp_ = (utf8_cp_ << 6) | (b & 0x3F);
-    if (--utf8_rest_ == 0) zeichen(uebersetzen(utf8_cp_));
+    if (--utf8_rest_ == 0) {
+      // Ueberlange 3-/4-Byte-Folgen (E0 80.., F0 80..) ergeben Codepunkte
+      // < 0x800 bzw. < 0x10000, Surrogate sind in UTF-8 verboten: als '?'
+      // zeigen, damit nie ein Steuerzeichen-Glyph (z.B. 0x00) entsteht.
+      const bool ungueltig = utf8_cp_ < 0x80 || (utf8_cp_ >= 0xD800 && utf8_cp_ <= 0xDFFF) ||
+                             utf8_cp_ > 0x10FFFF;
+      zeichen(ungueltig ? '?' : uebersetzen(utf8_cp_));
+    }
     return;
   }
   if (utf8_rest_ > 0) zeichen('?');  // abgebrochene Folge
-  if ((b & 0xE0) == 0xC0) {
+  if (b == 0xC0 || b == 0xC1 || b >= 0xF5) {
+    // Startbytes ueberlanger Folgen (C0/C1) und jenseits U+10FFFF: ungueltig
+    utf8_rest_ = 0;
+    zeichen('?');
+  } else if ((b & 0xE0) == 0xC0) {
     utf8_cp_ = b & 0x1F;
     utf8_rest_ = 1;
   } else if ((b & 0xF0) == 0xE0) {
@@ -477,8 +499,11 @@ void Terminal::unbekannt(uint8_t ende) {
   d[n++] = 'E';
   d[n++] = 'S';
   d[n++] = 'C';
-  for (int i = 0; i < seq_len_ && n < (int)sizeof(stat_.letzte_unbekannt) - 2; ++i) d[n++] = seq_[i];
-  if (seq_len_ == 0 && n < (int)sizeof(stat_.letzte_unbekannt) - 2) d[n++] = (char)ende;
+  // Druckbar machen: Bytes ausserhalb 0x20..0x7E (z.B. abgebrochenes UTF-8)
+  // erscheinen als '?', damit Konsole und Info-Seite nichts Rohes zeigen.
+  auto druckbar = [](char c) { return (c >= 0x20 && c < 0x7F) ? c : '?'; };
+  for (int i = 0; i < seq_len_ && n < (int)sizeof(stat_.letzte_unbekannt) - 2; ++i) d[n++] = druckbar(seq_[i]);
+  if (seq_len_ == 0 && n < (int)sizeof(stat_.letzte_unbekannt) - 2) d[n++] = druckbar((char)ende);
   d[n] = 0;
 }
 
@@ -701,9 +726,13 @@ void Terminal::csiEnde(uint8_t b) {
     case 'b':  // REP
       for (int i = 0; i < p1 && i < spalten_ * zeilen_; ++i) zeichen(letztes_glyph_);
       break;
-    case 'I':  // CHT
-      for (int i = 0; i < p1; ++i) steuerzeichen(0x09);
+    case 'I': {  // CHT
+      // Mehr als spalten_ Tabs landen ohnehin am rechten Rand; die Grenze
+      // verhindert, dass "CSI 999999 I" die Schleife eine Million Mal dreht.
+      const int n = p1 < spalten_ ? p1 : spalten_;
+      for (int i = 0; i < n; ++i) steuerzeichen(0x09);
       break;
+    }
     case 'Z': {  // CBT
       for (int i = 0; i < p1 && cs_ > 0; ++i) {
         cs_--;
@@ -731,9 +760,14 @@ void Terminal::csiEnde(uint8_t b) {
       }
       break;
     case 'r': {  // DECSTBM
+      // Wie xterm: eine Unterkante hinter der letzten Zeile wird auf die
+      // letzte Zeile begrenzt statt die ganze Sequenz zu verwerfen. Sonst
+      // verliert ein Programm, das mit 24 Zeilen rechnet, bei kleinerer
+      // Zeilenzahl seinen Rollbereich (Statuszeile rollt mit).
       const int o = param(0, 1) - 1;
-      const int u = param(1, zeilen_) - 1;
-      if (o < u && u < zeilen_) {
+      int u = param(1, zeilen_) - 1;
+      if (u > zeilen_ - 1) u = zeilen_ - 1;
+      if (o < u) {
         oben_ = o;
         unten_ = u;
         cursorAuf(0, 0);
@@ -823,6 +857,35 @@ void Terminal::modus(bool setzen) {
   }
 }
 
+int Terminal::erweiterteFarbe(int i, uint8_t &f) const {
+  f = FARBE_STD;
+  if (i + 1 < nparams_ && doppelpunkt_[i + 1]) {
+    // Doppelpunkt-Form (ITU T.416): alle folgenden Unterparameter gehoeren
+    // zur Farbe. Bei ":2:" kann vor r:g:b eine Farbraum-Kennung stehen
+    // (oft leer, "38:2::r:g:b") -- dann sind es 5 statt 4 Unterparameter.
+    int k = 0;
+    while (i + 1 + k < nparams_ && doppelpunkt_[i + 1 + k]) ++k;
+    const int *u = &params_[i + 1];
+    if (u[0] == 5 && k >= 2)
+      f = farbe256(u[1]);
+    else if (u[0] == 2 && k >= 5)
+      f = rgbAuf16(u[2], u[3], u[4]);
+    else if (u[0] == 2 && k == 4)
+      f = rgbAuf16(u[1], u[2], u[3]);
+    return k;
+  }
+  // Semikolon-Form (xterm): feste Anzahl folgender Parameter
+  if (i + 2 < nparams_ && params_[i + 1] == 5) {
+    f = farbe256(params_[i + 2]);
+    return 2;
+  }
+  if (i + 4 < nparams_ && params_[i + 1] == 2) {
+    f = rgbAuf16(params_[i + 2], params_[i + 3], params_[i + 4]);
+    return 4;
+  }
+  return nparams_ - i;  // unvollstaendig: Rest verwerfen
+}
+
 void Terminal::sgr() {
   if (nparams_ == 0) {
     vg_ = hg_ = FARBE_STD;
@@ -870,15 +933,7 @@ void Terminal::sgr() {
       hg_ = (uint8_t)(p - 100 + 8);
     } else if (p == 38 || p == 48) {
       uint8_t f = FARBE_STD;
-      if (i + 2 < nparams_ && params_[i + 1] == 5) {
-        f = farbe256(params_[i + 2]);
-        i += 2;
-      } else if (i + 4 < nparams_ && params_[i + 1] == 2) {
-        f = rgbAuf16(params_[i + 2], params_[i + 3], params_[i + 4]);
-        i += 4;
-      } else {
-        i = nparams_;  // unvollstaendig: Rest verwerfen
-      }
+      i += erweiterteFarbe(i, f);
       if (p == 38)
         vg_ = f;
       else

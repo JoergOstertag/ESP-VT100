@@ -128,6 +128,10 @@ class Terminal {
   uint8_t uebersetzen(uint32_t cp) const;
   Zelle leer() const;
   int param(int i, int vorgabe) const;
+  // Farbe aus SGR 38/48 ab Index i lesen; liefert die Zahl verbrauchter
+  // Parameter nach i (beide Formen: ";5;n" / ";2;r;g;b" und ":5:n" /
+  // ":2:r:g:b" / ":2:cs:r:g:b").
+  int erweiterteFarbe(int i, uint8_t &farbe) const;
 
   Zelle haupt_[MAX_ZEILEN * MAX_SPALTEN];
   Zelle alt_[MAX_ZEILEN * MAX_SPALTEN];
@@ -158,6 +162,10 @@ class Terminal {
   Zustand zustand_ = Zustand::GRUND;
   static constexpr int MAX_PARAM = 16;
   int params_[MAX_PARAM];
+  // doppelpunkt_[i]: Parameter i folgt auf ':' (Unterparameter, z.B. die
+  // Farbwerte in "38:2::r:g:b"); naechster_dp_ merkt den letzten Trenner.
+  bool doppelpunkt_[MAX_PARAM];
+  bool naechster_dp_ = false;
   int nparams_ = 0;
   bool param_begonnen_ = false;
   uint8_t privat_ = 0;    // '?', '>', '<', '=' oder 0
