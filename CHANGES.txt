@@ -183,3 +183,44 @@ Verifikation:
 - test/host/run.sh: 82 Pruefungen, 0 Fehler (5 neue fuer CNL/CPL).
 - Wie 0.2.1 NICHT mit PlatformIO gebaut (Registry hier gesperrt) und
   nicht auf dem Board gelaufen -- TODO 4.
+
+============================================================
+2026-12-14 07:11
+============================================================
+0.2.3: verwendetes Board genau benannt; RS232-Adapter mit Schaltplan und
+Bauanleitung.
+
+Prompt: "referenziere im Projekt auch das genaue Display das verwendet wurde. Außerdem mache Schaltpläne und Bauanleitung für den RS232 Adapter"
+
+Neu:
+- README "Verwendete Hardware": Guition JC3248W535C (Datenblatt-Bezeichnung
+  JC3248W535C_I_Y), AXS15231B, Modulaufdruck XH-S3E N16R8, Speicher,
+  Versorgung, getestetes Exemplar; Links zum Herstellerdatenblatt, zum
+  AXS15231B-Datenblatt und zur Bezugsquelle.
+- doc/rs232/: Bauanleitung (Fertigmodul oder Selbstbau), Schaltplan und
+  Verdrahtungsplan als SVG und PNG, Stueckliste, Verbindungsliste,
+  Inbetriebnahme mit Messwerten, Fehlersuche. MAX3232 an 3,3 V
+  (alle C 100 nF laut TI-Datenblatt SLLS410), D-Sub-9-Buchse in
+  DCE-Belegung (PC mit 1:1-Kabel), CTS/DSR/DCD ueber T2OUT fest aktiv.
+- tools/rs232_zeichnungen.py erzeugt die SVGs; test/host/run.sh prueft,
+  dass sie zum Generator passen (ohne python3 nur ein Hinweis).
+- platformio.ini: Umgebung jc3248w535c_p3 (Terminal an IO17/IO18 auf
+  P3/P4), weil P1 nur 5 V fuehrt und ein MAX3232 an 5 V dem 3,3-V-Eingang
+  5 V geben wuerde.
+- test/host: stecker_svg --pruefen prueft die Steckerseite auf
+  Ueberlappungen und Bildrand, fuer Standard und P3-Variante (Gegenprobe
+  mit absichtlicher Kollision: erkannt).
+
+Behoben:
+- Steckerseite: P1 war mit VT_UART_RX/TX_PIN beschriftet -- bei
+  geaenderten Pins (README-Beispiel P3/P4) haette sie falsche GPIOs an P1
+  gezeigt. P1 traegt jetzt fest IO44/IO43; liegt das Terminal woanders,
+  nennt die Seite dessen Pins.
+
+Verifikation:
+- test/host/run.sh: 82 Pruefungen, 0 Fehler; Steckerseite beider
+  Varianten ohne Ueberlappung; doc/stecker.svg unveraendert;
+  doc/rs232/*.svg passen zum Generator.
+- Zeichnungen in Chromium gerendert und angesehen.
+- NICHT gebaut (PlatformIO-Registry hier gesperrt), Adapter NICHT
+  aufgebaut -- TODO 4 und 5.

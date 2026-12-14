@@ -10,6 +10,8 @@
 # Erzeugt ausserdem die Steckerzeichnung aus src/stecker_bild.h (dieselbe
 # Tabelle, die die Firmware zeichnet) und vergleicht sie mit
 # doc/stecker.svg; weicht sie ab, ist die Datei mit --svg neu zu schreiben.
+# Prueft die Steckerseite (Standard und P3-Variante) auf Ueberlappungen
+# und ob doc/rs232/*.svg zu tools/rs232_zeichnungen.py passen.
 # Nur --svg schreibt ins Projekt, der normale Lauf nicht.
 # Braucht g++ (Ubuntu: build-essential, Windows: Cygwin-Shell mit g++).
 # Rueckgabe: 0 = alles bestanden, 1 = Fehler, 2 = falscher Aufruf.
@@ -47,9 +49,23 @@ if [ "${1:-}" = --svg ]; then
     exit 0
 fi
 
+# Steckerseite auf Ueberlappungen pruefen: Standard (P1) und P3-Variante
+"$tmp/stecker_svg" --pruefen
+g++ -std=c++17 -Wall -Wextra -DBOARD_ESP32S3_JC3248W535C -DVT_UART_RX_PIN=17 -DVT_UART_TX_PIN=18 \
+    -o "$tmp/stecker_p3" "$hier/stecker_svg.cpp"
+"$tmp/stecker_p3" --pruefen
+
 g++ -std=c++17 -Wall -Wextra -O1 -o "$tmp/vt100_test" \
     "$hier/vt100_test.cpp" "$wurzel/src/vt100.cpp"
 "$tmp/vt100_test"
+
+# Zeichnungen des RS232-Adapters (doc/rs232/*.svg) muessen zum Generator
+# passen; ohne python3 (z.B. Cygwin ohne Python) nur ein Hinweis.
+if command -v python3 >/dev/null 2>&1; then
+    python3 "$wurzel/tools/rs232_zeichnungen.py" --pruefen
+else
+    echo "Hinweis: python3 fehlt -- doc/rs232/*.svg nicht geprueft"
+fi
 
 if cmp -s "$tmp/stecker.svg" "$wurzel/doc/stecker.svg"; then
     echo "doc/stecker.svg passt zu src/stecker_bild.h"

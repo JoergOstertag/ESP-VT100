@@ -109,10 +109,19 @@ static const Element BILD[] = {
     {Typ::PIN, 445, 192, 6, 6, STIFT, nullptr},
     {Typ::PIN, 445, 212, 6, 6, STIFT, nullptr},
     {Typ::TEXT_RECHTS, 438, 149, 0, 0, MASSE, "GND"},
-    {Typ::TEXT_RECHTS, 438, 169, 0, 0, GPIO, "RX IO" STECKER_STR(VT_UART_RX_PIN)},
-    {Typ::TEXT_RECHTS, 438, 189, 0, 0, GPIO, "TX IO" STECKER_STR(VT_UART_TX_PIN)},
+    // P1 fuehrt fest U0RXD/U0TXD (GPIO44/43) -- unabhaengig davon, wo die
+    // Firmware das Terminal hinlegt (vorher stand hier VT_UART_RX/TX_PIN,
+    // was bei der P3-Variante falsche GPIOs an P1 gezeigt haette).
+    {Typ::TEXT_RECHTS, 438, 169, 0, 0, GPIO, "RX IO44"},
+    {Typ::TEXT_RECHTS, 438, 189, 0, 0, GPIO, "TX IO43"},
     {Typ::TEXT_RECHTS, 438, 209, 0, 0, STROM, "+5V"},
+#if VT_UART_RX_PIN == 44 && VT_UART_TX_PIN == 43
     {Typ::TEXT_RECHTS, 472, 230, 0, 0, BESCHRIFTUNG, "Terminal"},
+#else
+    // Terminal liegt woanders (z.B. Umgebung jc3248w535c_p3): Pins nennen
+    {Typ::TEXT_RECHTS, 472, 230, 0, 0, KOPF,
+     "Terminal: RX IO" STECKER_STR(VT_UART_RX_PIN) " TX IO" STECKER_STR(VT_UART_TX_PIN)},
+#endif
 
     // ESP32-S3-Modul und Display-Flachband
     {Typ::FLAECHE, 16, 80, 112, 108, METALL, nullptr},

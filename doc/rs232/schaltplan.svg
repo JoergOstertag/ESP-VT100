@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="670" viewBox="0 0 1000 670" font-family="Helvetica, Arial, sans-serif">
+<rect width="1000" height="670" fill="white"/>
+<text x="500" y="34" font-size="20" text-anchor="middle" fill="black" font-weight="bold">ESP-VT100: RS232-Adapter mit MAX3232 (Selbstbau)</text>
+<text x="500" y="56" font-size="13" text-anchor="middle" fill="black">Versorgung 3,3 V aus P3/P4 des JC3248W535C -- Firmware-Umgebung jc3248w535c_p3</text>
+<rect x="400" y="100" width="140" height="340" rx="0" fill="none" stroke="black" stroke-width="2"/>
+<text x="470.0" y="92" font-size="14" text-anchor="middle" fill="black" font-weight="bold">U1  MAX3232 (DIP-16)</text>
+<polyline points="370,130 400,130" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="135" font-size="12" text-anchor="start" fill="black">C1+</text>
+<text x="385" y="125" font-size="11" text-anchor="middle" fill="#555">1</text>
+<polyline points="370,170 400,170" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="175" font-size="12" text-anchor="start" fill="black">V+</text>
+<text x="385" y="165" font-size="11" text-anchor="middle" fill="#555">2</text>
+<polyline points="370,210 400,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="215" font-size="12" text-anchor="start" fill="black">C1-</text>
+<text x="385" y="205" font-size="11" text-anchor="middle" fill="#555">3</text>
+<polyline points="370,250 400,250" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="255" font-size="12" text-anchor="start" fill="black">C2+</text>
+<text x="385" y="245" font-size="11" text-anchor="middle" fill="#555">4</text>
+<polyline points="370,290 400,290" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="295" font-size="12" text-anchor="start" fill="black">C2-</text>
+<text x="385" y="285" font-size="11" text-anchor="middle" fill="#555">5</text>
+<polyline points="370,330 400,330" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="335" font-size="12" text-anchor="start" fill="black">V-</text>
+<text x="385" y="325" font-size="11" text-anchor="middle" fill="#555">6</text>
+<polyline points="370,370 400,370" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="375" font-size="12" text-anchor="start" fill="black">T2OUT</text>
+<text x="385" y="365" font-size="11" text-anchor="middle" fill="#555">7</text>
+<polyline points="370,410 400,410" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="406" y="415" font-size="12" text-anchor="start" fill="black">R2IN</text>
+<text x="385" y="405" font-size="11" text-anchor="middle" fill="#555">8</text>
+<polyline points="540,130 570,130" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="135" font-size="12" text-anchor="end" fill="black">VCC</text>
+<text x="555" y="125" font-size="11" text-anchor="middle" fill="#555">16</text>
+<polyline points="540,170 570,170" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="175" font-size="12" text-anchor="end" fill="black">GND</text>
+<text x="555" y="165" font-size="11" text-anchor="middle" fill="#555">15</text>
+<polyline points="540,210 570,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="215" font-size="12" text-anchor="end" fill="black">T1OUT</text>
+<text x="555" y="205" font-size="11" text-anchor="middle" fill="#555">14</text>
+<polyline points="540,250 570,250" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="255" font-size="12" text-anchor="end" fill="black">R1IN</text>
+<text x="555" y="245" font-size="11" text-anchor="middle" fill="#555">13</text>
+<polyline points="540,290 570,290" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="295" font-size="12" text-anchor="end" fill="black">R1OUT</text>
+<text x="555" y="285" font-size="11" text-anchor="middle" fill="#555">12</text>
+<polyline points="540,330 570,330" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="335" font-size="12" text-anchor="end" fill="black">T1IN</text>
+<text x="555" y="325" font-size="11" text-anchor="middle" fill="#555">11</text>
+<polyline points="540,370 570,370" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="375" font-size="12" text-anchor="end" fill="black">T2IN</text>
+<text x="555" y="365" font-size="11" text-anchor="middle" fill="#555">10</text>
+<polyline points="540,410 570,410" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="534" y="415" font-size="12" text-anchor="end" fill="black">R2OUT</text>
+<text x="555" y="405" font-size="11" text-anchor="middle" fill="#555">9</text>
+<text x="470.0" y="452" font-size="11" text-anchor="middle" fill="#555">TI-Namen: T1IN=DIN1, T1OUT=DOUT1,</text>
+<text x="470.0" y="466" font-size="11" text-anchor="middle" fill="#555">R1IN=RIN1, R1OUT=ROUT1 (2 ebenso)</text>
+<polyline points="370,130 330,130" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="330,130 330,146.0" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="330,154.0 330,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318,146.0 342,146.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="318,154.0 342,154.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<text x="314" y="155.0" font-size="12" text-anchor="end" fill="black">C1 100n</text>
+<polyline points="330,210 370,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="370,250 330,250" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="330,250 330,266.0" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="330,274.0 330,290" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="318,266.0 342,266.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="318,274.0 342,274.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<text x="314" y="275.0" font-size="12" text-anchor="end" fill="black">C2 100n</text>
+<polyline points="330,290 370,290" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<path d="M370 170 H336 A6 6 0 0 0 324 170 H200" fill="none" stroke="black" stroke-width="2"/>
+<polyline points="200,170 200,194.0" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="200,202.0 200,226" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="188,194.0 212,194.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="188,202.0 212,202.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<text x="184" y="203.0" font-size="12" text-anchor="end" fill="black">C3 100n</text>
+<polyline points="200,226 200,236" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="192.0,236 208.0,236" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="195.0,240 205.0,240" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="198.0,244 202.0,244" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="370,330 200,330" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="200,330 200,354.0" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="200,362.0 200,386" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="188,354.0 212,354.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="188,362.0 212,362.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<text x="184" y="363.0" font-size="12" text-anchor="end" fill="black">C4 100n</text>
+<polyline points="200,386 200,396" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="192.0,396 208.0,396" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="195.0,400 205.0,400" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="198.0,404 202.0,404" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="364" y="375" font-size="12" text-anchor="end" fill="#0050b0" font-weight="bold">CTS/DSR/DCD</text>
+<text x="364" y="415" font-size="12" text-anchor="end" fill="#555">n.c.</text>
+<polyline points="570,130 660,130" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="620" cy="130" r="4" fill="black"/>
+<text x="620" y="122" font-size="12" text-anchor="middle" fill="#c00000" font-weight="bold">+3V3</text>
+<polyline points="660,130 660,148.0" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="660,156.0 660,174" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="648,148.0 672,148.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="648,156.0 672,156.0" fill="none" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+<text x="676" y="157.0" font-size="12" text-anchor="start" fill="black">C5 100n</text>
+<polyline points="660,174 660,184" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="652.0,184 668.0,184" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="655.0,188 665.0,188" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="658.0,192 662.0,192" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="570,170 600,170" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="600,170 600,180" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="592.0,180 608.0,180" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="595.0,184 605.0,184" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="598.0,188 602.0,188" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="576" y="295" font-size="12" text-anchor="start" fill="#007000" font-weight="bold">RX_ESP (zu IO17)</text>
+<text x="576" y="335" font-size="12" text-anchor="start" fill="#007000" font-weight="bold">TX_ESP (von IO18)</text>
+<polyline points="570,370 600,370" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="600,370 600,380" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="592.0,380 608.0,380" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="595.0,384 605.0,384" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="598.0,388 602.0,388" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="576" y="415" font-size="12" text-anchor="start" fill="#555">n.c.</text>
+<rect x="820" y="140" width="80" height="380" rx="10" fill="none" stroke="black" stroke-width="2"/>
+<text x="860.0" y="116" font-size="14" text-anchor="middle" fill="black" font-weight="bold">X1  D-Sub 9 Buchse</text>
+<text x="860.0" y="132" font-size="12" text-anchor="middle" fill="black">DCE-Belegung, Namen wie am PC</text>
+<polyline points="790,170 820,170" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="175" font-size="12" text-anchor="start" fill="black">1 DCD</text>
+<text x="906" y="175" font-size="11" text-anchor="start" fill="#555">Ausg.</text>
+<polyline points="790,210 820,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="215" font-size="12" text-anchor="start" fill="black">2 RXD</text>
+<text x="906" y="215" font-size="11" text-anchor="start" fill="#555">Ausg.</text>
+<polyline points="790,250 820,250" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="255" font-size="12" text-anchor="start" fill="black">3 TXD</text>
+<text x="906" y="255" font-size="11" text-anchor="start" fill="#555">Eing.</text>
+<polyline points="790,290 820,290" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="295" font-size="12" text-anchor="start" fill="black">4 DTR</text>
+<polyline points="790,330 820,330" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="335" font-size="12" text-anchor="start" fill="black">5 GND</text>
+<polyline points="790,370 820,370" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="375" font-size="12" text-anchor="start" fill="black">6 DSR</text>
+<text x="906" y="375" font-size="11" text-anchor="start" fill="#555">Ausg.</text>
+<polyline points="790,410 820,410" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="415" font-size="12" text-anchor="start" fill="black">7 RTS</text>
+<polyline points="790,450 820,450" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="455" font-size="12" text-anchor="start" fill="black">8 CTS</text>
+<text x="906" y="455" font-size="11" text-anchor="start" fill="#555">Ausg.</text>
+<polyline points="790,490 820,490" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="828" y="495" font-size="12" text-anchor="start" fill="black">9 RI</text>
+<polyline points="570,210 790,210" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="570,250 790,250" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="790,330 760,330" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="760,330 760,340" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="752.0,340 768.0,340" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="755.0,344 765.0,344" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="758.0,348 762.0,348" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="784" y="175" font-size="12" text-anchor="end" fill="#0050b0" font-weight="bold">CTS/DSR/DCD</text>
+<text x="784" y="375" font-size="12" text-anchor="end" fill="#0050b0" font-weight="bold">CTS/DSR/DCD</text>
+<text x="784" y="455" font-size="12" text-anchor="end" fill="#0050b0" font-weight="bold">CTS/DSR/DCD</text>
+<text x="784" y="295" font-size="12" text-anchor="end" fill="#555">n.c.</text>
+<text x="784" y="415" font-size="12" text-anchor="end" fill="#555">n.c.</text>
+<text x="784" y="495" font-size="12" text-anchor="end" fill="#555">n.c.</text>
+<rect x="40" y="500" width="120" height="140" rx="0" fill="none" stroke="black" stroke-width="2"/>
+<text x="40" y="476" font-size="14" text-anchor="start" fill="black" font-weight="bold">J1  P3 (oder P4) am JC3248W535C</text>
+<text x="40" y="492" font-size="11" text-anchor="start" fill="#555">Reihenfolge wie im Siebdruck, P3 und P4 gleich belegt</text>
+<text x="50" y="530" font-size="13" text-anchor="start" fill="black">GND</text>
+<polyline points="160,525 200,525" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="200,525 230,525" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="230,525 230,535" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="222.0,535 238.0,535" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="225.0,539 235.0,539" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="228.0,543 232.0,543" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="50" y="562" font-size="13" text-anchor="start" fill="black">3V3</text>
+<polyline points="160,557 200,557" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="206" y="562" font-size="12" text-anchor="start" fill="#c00000" font-weight="bold">+3V3</text>
+<text x="50" y="594" font-size="13" text-anchor="start" fill="black">IO17</text>
+<polyline points="160,589 200,589" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="206" y="594" font-size="12" text-anchor="start" fill="#007000" font-weight="bold">RX_ESP</text>
+<text x="50" y="626" font-size="13" text-anchor="start" fill="black">IO18</text>
+<polyline points="160,621 200,621" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"/>
+<text x="206" y="626" font-size="12" text-anchor="start" fill="#007000" font-weight="bold">TX_ESP</text>
+<text x="400" y="556" font-size="12" text-anchor="start" fill="black">Alle Kondensatoren 100 nF Keramik (TI-Datenblatt, VCC = 3,3 V); C3 darf auch an VCC.</text>
+<text x="400" y="576" font-size="12" text-anchor="start" fill="black">VCC NUR aus 3V3 speisen: an +5 V gaebe R1OUT 5 V auf den 3,3-V-Eingang IO17.</text>
+<text x="400" y="596" font-size="12" text-anchor="start" fill="black">Netznamen gleicher Farbe sind verbunden (RX_ESP, TX_ESP, +3V3, CTS/DSR/DCD).</text>
+<text x="400" y="616" font-size="12" text-anchor="start" fill="black">T2IN an Masse: T2OUT liegt dauerhaft positiv = CTS, DSR, DCD aktiv (kein Handshake).</text>
+<text x="400" y="636" font-size="12" text-anchor="start" fill="black">X1 wie ein Modem belegt: PC oder USB-RS232-Adapter (Stecker) mit 1:1-Kabel.</text>
+</svg>

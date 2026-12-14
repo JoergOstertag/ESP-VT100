@@ -10,6 +10,31 @@ Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
 USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
 Zeichnung der Rueckseite mit allen Steckern.
 
+## Verwendete Hardware
+
+Entwickelt und geflasht auf genau diesem Board:
+
+| | |
+|-|-|
+| Board | **Guition JC3248W535C** (auch unter "Sunton" verkauft). Das `C` steht bei diesen Boards fuer die Fassung mit kapazitivem Touch; das Herstellerdatenblatt fuehrt sie als `JC3248W535C_I_Y` |
+| Display | 3,5", 320x480, Controller **AXS15231B** (Display und Touch in einem Chip), angebunden per QSPI; Touch per I2C an Adresse 0x3B |
+| Prozessor | ESP32-S3; Modulaufdruck am verwendeten Board `XH-S3E N16R8` (das Herstellerdatenblatt nennt ESP32-S3-WROOM-1 -- je nach Charge verschieden) |
+| Speicher | 16 MB Flash, 8 MB PSRAM (am Geraet mit `info` bestaetigt) |
+| Versorgung | 5 V ueber USB-C, laut Hersteller etwa 150 mA |
+| Getestetes Exemplar | "Kangoo-Display-2", erster Lauf 2026-12-13 (siehe `CHANGES.txt`) |
+
+Unterlagen:
+- Herstellerdatenblatt JC3248W535:
+  https://cdn.static.spotpear.com/uploads/picture/learn/ESP32/esp32-s3-touch-3.5/JC3248W535-Specifications-EN.pdf
+- AXS15231B-Datenblatt (bei Espressif):
+  https://dl.espressif.com/AE/esp_iot_solution/AXS15231B_Datasheet_V0.5_20230306.pdf
+- Bezugsquelle, wie in `boards/jc3248w535c.json` hinterlegt:
+  https://www.aliexpress.com/item/1005007566332450.html
+
+Andere 3,5"-Boards mit AXS15231B (z.B. von Waveshare) sind anders
+belegt -- Pins in `src/config.h` dann nicht uebernehmen, ohne sie zu
+pruefen.
+
 ## Anschluss
 
 ![Rueckseite des JC3248W535C mit allen Steckern](doc/stecker.svg)
@@ -44,20 +69,24 @@ Ladeanzeige der Ladeschaltung.
 | +5V    |    - | nicht noetig (Versorgung)    |
 
 Pegel 3,3 V. Eine Gegenstelle mit RS-232-Pegeln (+-12 V) braucht einen
-Pegelwandler (MAX3232 o.ae.); 5-V-TTL braucht einen Spannungsteiler oder
-Pegelwandler am RX-Eingang.
+Pegelwandler; 5-V-TTL braucht einen Spannungsteiler oder Pegelwandler am
+RX-Eingang.
+
+**RS232-Adapter:** Schaltplan, Verdrahtung eines Fertigmoduls, Stueckliste
+und Bauanleitung stehen in [`doc/rs232/`](doc/rs232/README.md). Der
+Adapter haengt an P3/P4 (dort gibt es 3,3 V, an P1 nur 5 V) und braucht
+die Firmware-Umgebung `jc3248w535c_p3`.
+
+![RS232-Adapter, Schaltplan](doc/rs232/schaltplan.svg)
 
 Dass P1 die Beschriftung RX/TX traegt, zeigt der Siebdruck. Dass dort
 GPIO44 (U0RXD) und GPIO43 (U0TXD) anliegen, stammt aus den
 Community-Angaben zum Board und ist **noch nicht am Board nachgemessen**
-(TODO). Die Pins lassen sich in `platformio.ini` ueberschreiben, z.B. fuer
-P3/P4:
+(TODO). Die Pins lassen sich in `platformio.ini` ueberschreiben. Fuer P3/P4
+(RX IO17, TX IO18) gibt es dafuer schon die Umgebung `jc3248w535c_p3`:
 
 ```
-build_flags =
-    -D BOARD_ESP32S3_JC3248W535C
-    -D VT_UART_RX_PIN=17
-    -D VT_UART_TX_PIN=18
+pio run -e jc3248w535c_p3 -t upload
 ```
 
 Der ROM-Bootloader schreibt beim Einschalten einige Zeilen mit 115200 Baud
@@ -158,10 +187,12 @@ Autors und baut deshalb mit einer normalen PlatformIO-Installation.
 
 ```
 pio run -e jc3248w535c                 # uebersetzen
-pio run -e jc3248w535c -t upload       # per USB flashen
+pio run -e jc3248w535c -t upload       # per USB flashen (Terminal an P1)
+pio run -e jc3248w535c_p3 -t upload    # Terminal an P3/P4 (RS232-Adapter)
 pio device monitor -b 115200           # Konsole
 test/host/run.sh                       # Host-Tests: Terminalmodell, doc/stecker.svg aktuell
 test/host/run.sh --svg                 # doc/stecker.svg neu erzeugen
+python3 tools/rs232_zeichnungen.py     # doc/rs232/*.svg neu erzeugen
 ```
 
 In der eigenen Arbeitsumgebung statt `pio` den Wrapper `pio.sh` benutzen
@@ -187,6 +218,8 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
 | `src/info.cpp`          | Inhalt von `info` und der Info-Seite               |
 | `src/einstellungen.cpp` | Einstellungen im NVS                               |
 | `test/host/`            | Host-Tests und SVG-Erzeugung, Aufruf `run.sh`      |
+| `doc/rs232/`            | RS232-Adapter: Schaltplan, Verdrahtung, Anleitung  |
+| `tools/rs232_zeichnungen.py` | erzeugt die Zeichnungen in `doc/rs232/`       |
 
 Darstellung: 80 Spalten zu 6 px = 480 px; die Zeilenhoehe ist 320 px
 geteilt durch die Zeilenzahl (24 Zeilen: 13 px, 40 Zeilen: 8 px). Rahmen-

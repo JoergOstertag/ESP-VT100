@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="440" viewBox="0 0 1000 440" font-family="Helvetica, Arial, sans-serif">
+<rect width="1000" height="440" fill="white"/>
+<text x="500" y="34" font-size="20" text-anchor="middle" fill="black" font-weight="bold">ESP-VT100: RS232-Adapter aus einem Fertigmodul</text>
+<text x="500" y="56" font-size="13" text-anchor="middle" fill="black">MAX3232-Modul mit D-Sub-9-Buchse, Versorgung 3,3 V aus P3/P4</text>
+<rect x="40" y="110" width="200" height="200" rx="6" fill="#0a1e14" stroke="#5a6e64" stroke-width="2"/>
+<text x="140" y="135" font-size="14" text-anchor="middle" fill="white" font-weight="bold">JC3248W535C</text>
+<text x="140" y="152" font-size="12" text-anchor="middle" fill="#ddd">Stecker P3 (oder P4)</text>
+<rect x="552" y="110" width="260" height="200" rx="6" fill="#1a3a8a" stroke="#0a2050" stroke-width="2"/>
+<text x="682" y="135" font-size="14" text-anchor="middle" fill="white" font-weight="bold">MAX3232-Modul</text>
+<text x="682" y="152" font-size="12" text-anchor="middle" fill="#ddd">RS232 &lt;-&gt; TTL, 3,0 bis 5,5 V</text>
+<text x="712" y="226" font-size="11" text-anchor="start" fill="#ffd">TXD/RXD-Namen</text>
+<text x="712" y="240" font-size="11" text-anchor="start" fill="#ffd">uneinheitlich:</text>
+<text x="712" y="254" font-size="11" text-anchor="start" fill="#ffd">Schleifentest</text>
+<text x="712" y="268" font-size="11" text-anchor="start" fill="#ffd">(Anleitung)</text>
+<rect x="222" y="179" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="214" y="190" font-size="13" text-anchor="end" fill="white">GND</text>
+<polyline points="234,185 560,185" fill="none" stroke="#222222" stroke-width="5" stroke-linejoin="round"/>
+<rect x="560" y="179" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="580" y="190" font-size="13" text-anchor="start" fill="white">GND</text>
+<rect x="222" y="213" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="214" y="224" font-size="13" text-anchor="end" fill="white">3V3</text>
+<polyline points="234,219 560,219" fill="none" stroke="#d00000" stroke-width="5" stroke-linejoin="round"/>
+<rect x="560" y="213" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="580" y="224" font-size="13" text-anchor="start" fill="white">VCC</text>
+<rect x="222" y="247" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="214" y="258" font-size="13" text-anchor="end" fill="white">IO17 (RX)</text>
+<polyline points="234,253 560,253" fill="none" stroke="#00a000" stroke-width="5" stroke-linejoin="round"/>
+<rect x="560" y="247" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="580" y="258" font-size="13" text-anchor="start" fill="white">TTL-Ausgang</text>
+<rect x="222" y="281" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="214" y="292" font-size="13" text-anchor="end" fill="white">IO18 (TX)</text>
+<polyline points="234,287 560,287" fill="none" stroke="#e0b000" stroke-width="5" stroke-linejoin="round"/>
+<rect x="560" y="281" width="12" height="12" rx="0" fill="#d7aa3c" stroke="#d7aa3c" stroke-width="1"/>
+<text x="580" y="292" font-size="13" text-anchor="start" fill="white">TTL-Eingang</text>
+<path d="M812 150 L870 165 L870 255 L812 270 Z" fill="none" stroke="#999" stroke-width="3"/>
+<text x="842" y="290" font-size="12" text-anchor="middle" fill="black">D-Sub 9</text>
+<text x="842" y="304" font-size="12" text-anchor="middle" fill="black">Buchse</text>
+<polyline points="870,210 950,210" fill="none" stroke="#666" stroke-width="8" stroke-linejoin="round"/>
+<text x="950" y="190" font-size="12" text-anchor="end" fill="black">1:1-Kabel</text>
+<text x="950" y="240" font-size="12" text-anchor="end" fill="black">zum PC /</text>
+<text x="950" y="254" font-size="12" text-anchor="end" fill="black">USB-RS232</text>
+<text x="40" y="360" font-size="13" text-anchor="start" fill="black">VCC des Moduls an 3V3, NIE an +5 V: sonst liefert der TTL-Ausgang 5 V an IO17 (verkraftet nur 3,3 V).</text>
+<text x="40" y="382" font-size="13" text-anchor="start" fill="black">TTL-Eingang = Pin, den der Treiber T1IN liest (ESP sendet darauf); TTL-Ausgang = R1OUT (ESP empfaengt).</text>
+<text x="40" y="404" font-size="13" text-anchor="start" fill="black">Firmware: pio run -e jc3248w535c_p3 -t upload (Terminal auf IO17/IO18).</text>
+</svg>
