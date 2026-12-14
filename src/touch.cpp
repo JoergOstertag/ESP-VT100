@@ -16,7 +16,7 @@ constexpr uint8_t AXS_READ_TOUCHPAD[11] = {0xb5, 0xab, 0xa5, 0x5a, 0x0, 0x0, 0x0
 
 // Gleiche Schwellen wie kangoo-display
 constexpr uint32_t WISCH_MAX_MS = 700;
-constexpr int16_t WISCH_MIN_DX = 60;
+constexpr int16_t WISCH_MIN_DX = 60;  // auch fuer senkrechtes Wischen
 constexpr int16_t TIPP_MAX_WEG = 20;
 
 bool s_beruehrt = false;
@@ -83,6 +83,8 @@ TouchEreignis touchEreignis() {
     const int16_t ady = dy < 0 ? -dy : dy;
     if (jetzt - s_start_ms <= WISCH_MAX_MS && adx >= WISCH_MIN_DX && adx > ady)
       e = dx < 0 ? TouchEreignis::WISCH_LINKS : TouchEreignis::WISCH_RECHTS;
+    else if (jetzt - s_start_ms <= WISCH_MAX_MS && ady >= WISCH_MIN_DX && ady > adx)
+      e = dy < 0 ? TouchEreignis::WISCH_HOCH : TouchEreignis::WISCH_RUNTER;
     else if (adx <= TIPP_MAX_WEG && ady <= TIPP_MAX_WEG)
       e = TouchEreignis::TIPPEN;
   }

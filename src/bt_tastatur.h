@@ -31,7 +31,7 @@ constexpr uint32_t BT_KOPPELN_MS = 60000;
 
 void btInit();
 // Im loop() aufrufen: Tastenberichte -> UART, Tastenwiederholung, LEDs
-void btLoop(const vt::Terminal &t);
+void btLoop(vt::Terminal &t);
 // Kopplungsmodus fuer BT_KOPPELN_MS starten (trennt eine bestehende Verbindung)
 void btKoppeln();
 // Alle Kopplungen loeschen und trennen

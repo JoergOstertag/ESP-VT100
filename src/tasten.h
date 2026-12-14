@@ -20,6 +20,9 @@ enum class Layout : uint8_t { DE, US };
 constexpr uint8_t M_LSTRG = 0x01, M_LSHIFT = 0x02, M_LALT = 0x04, M_LGUI = 0x08;
 constexpr uint8_t M_RSTRG = 0x10, M_RSHIFT = 0x20, M_RALT = 0x40, M_RGUI = 0x80;
 
+// Lokales Blaettern im Verlauf: richtung +1 = Bild auf (zurueck), -1 = Bild ab.
+typedef void (*BlaetternFn)(int richtung, void *ctx);
+
 // Was vom Terminal abhaengt: Modi, die die Gegenstelle gesetzt hat.
 struct Optionen {
   Layout layout = Layout::DE;
@@ -29,7 +32,13 @@ struct Optionen {
   bool lnm = false;               // Enter sendet CR LF
   bool backspace_bs = false;      // Ruecktaste sendet BS (08) statt DEL (7F);
                                   //   Strg+Ruecktaste sendet jeweils das andere
+  // Gesetzt: Umschalt+Bild auf/ab (ohne Strg/Alt) geht hierhin statt an die
+  // Gegenstelle (wie xterm). Der ctx ist der von bericht()/takt().
+  BlaetternFn blaettern = nullptr;
 };
+
+// +1 = Umschalt+Bild auf, -1 = Umschalt+Bild ab, 0 = keine Blaettertaste.
+int blaetterTaste(uint8_t usage, uint8_t mod);
 
 // Wiederholung, wie sie ein PC-Tastaturtreiber macht (die Tastatur selbst
 // wiederholt nicht, sie meldet nur "noch gedrueckt").

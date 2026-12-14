@@ -71,7 +71,7 @@ inline void punkt(uint16_t *fb, int x, int y, uint16_t farbe) {
 }
 
 void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
-  const vt::Zelle &c = t.zelle(z, s);
+  const vt::Zelle &c = t.ansichtZelle(z, s);
   uint8_t vg = c.vg == vt::FARBE_STD ? VG_STD : c.vg;
   const uint8_t hg = c.hg == vt::FARBE_STD ? HG_STD : c.hg;
   if (c.attr & vt::A_HALB) vg = vg >= 8 ? vg - 8 : (vg == 7 ? 8 : vg);
@@ -439,7 +439,8 @@ void anzeigeZeichnen(vt::Terminal &t) {
   const int cz = t.cursorZeile(), cs = t.cursorSpalte();
   if (cz != s_cur_z || cs != s_cur_s) s_blink_start = jetzt;
   const bool phase = ((jetzt - s_blink_start) / VT_CURSOR_BLINK_MS) % 2 == 0;
-  const bool cur_an = t.cursorSichtbar() && phase;
+  // Im Verlauf kein Cursor: seine Zeile ist dann woanders oder gar nicht zu sehen.
+  const bool cur_an = t.cursorSichtbar() && phase && t.ansichtVersatz() == 0;
   if (cz != s_cur_z || cs != s_cur_s || cur_an != s_cur_an) {
     if (s_cur_z >= 0 && s_cur_z < t.zeilen()) s_extra[s_cur_z] = true;
     s_extra[cz] = true;
@@ -452,6 +453,19 @@ void anzeigeZeichnen(vt::Terminal &t) {
     etwas = true;
   }
   t.geaendertLoeschen();
+  // Im Verlauf oben rechts anzeigen, wie weit zurueck (wird mit Zeile 0
+  // neu gezeichnet, und die wird bei jedem Blaettern neu gezeichnet).
+  if (etwas && t.ansichtVersatz() > 0) {
+    char b[32];
+    snprintf(b, sizeof(b), " Verlauf -%d/%d ", t.ansichtVersatz(), t.verlaufZeilen());
+    const int breite = (int)strlen(b) * ZELLE_B;
+    const int y = obenRand(t);  // nicht in den Rand: der wird beim Zurueckkehren nicht neu gezeichnet
+    canvas->fillRect(LCD_WIDTH - breite, y, breite, 8, PALETTE[11]);
+    canvas->setTextSize(1);
+    canvas->setTextColor(PALETTE[0]);
+    canvas->setCursor(LCD_WIDTH - breite, y);
+    canvas->print(b);
+  }
   s_cur_z = cz;
   s_cur_s = cs;
   s_cur_an = cur_an;

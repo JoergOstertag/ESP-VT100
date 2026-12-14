@@ -188,6 +188,15 @@ Antippen springt vom Terminal zur Info-Seite und von jeder anderen Seite
 zurueck zum Terminal; auf der Info-Seite startet der Knopf "Tastatur
 koppeln" stattdessen die Kopplung. Der Empfang laeuft dabei weiter.
 
+Zurueckblaettern: Zeilen, die oben aus dem Terminalbild rollen, bleiben
+im Verlauf (4000 Zeilen im PSRAM). Im Terminal blaettert Wischen nach
+unten eine halbe Seite zurueck, nach oben wieder vor; an der
+Bluetooth-Tastatur dasselbe mit Umschalt+Bild auf/ab. Oben rechts steht
+dann z.B. "Verlauf -12/530". Jedes empfangene Zeichen, jede gesendete
+Taste und Antippen springen zurueck ans Ende. Was im Zweitbild (vim, less)
+oder in einem Rollbereich unterhalb der ersten Zeile rollt, kommt nicht in
+den Verlauf; `ESC [3J` (z.B. `clear`) loescht ihn.
+
 ### Bluetooth-Tastatur
 
 Der ESP32-S3 kann nur **Bluetooth LE**, kein klassisches Bluetooth. Es
@@ -222,6 +231,7 @@ Was die Tastatur sendet (wie xterm):
 | Umschalt+Tab             | `ESC [ Z`                                  |
 | Pfeile, Pos1, Ende       | `ESC [ A` .. (`ESC O A` nach `ESC [?1h`)   |
 | Einfg, Entf, Bild auf/ab | `ESC [ 2~`, `3~`, `5~`, `6~`               |
+| Umschalt+Bild auf/ab     | nichts: blaettert im Verlauf (lokal)       |
 | F1..F4, F5..F12          | `ESC O P`..`S`, `ESC [ 15~`..`24~`         |
 | Strg+Buchstabe           | 0x01..0x1A; Strg+Leertaste = NUL           |
 | Alt+Taste                | ESC vor dem Zeichen                        |
@@ -253,6 +263,7 @@ Berichte liefern (die Regel); `bt roh an` zeigt, was ankommt.
 - Zeichen: UTF-8 (oder Latin-1) wird auf den eingebauten 5x7-Font (CP437)
   abgebildet: Umlaute, ss, Rahmen- und Blockzeichen; Unbekanntes wird `?`
 - OSC/DCS (z.B. Fenstertitel) werden ueberlesen
+- Verlauf: 4000 Zeilen zum Zurueckblaettern, `ESC [3J` loescht ihn
 
 Nicht unterstuetzte Sequenzen zaehlt `info` mit der zuletzt gesehenen.
 Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
@@ -326,7 +337,7 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0,
 
 | Datei                   | Inhalt                                             |
 |-------------------------|----------------------------------------------------|
-| `src/vt100.{h,cpp}`     | Terminalmodell und Parser, Arduino-frei            |
+| `src/vt100.{h,cpp}`     | Terminalmodell, Parser, Verlauf; Arduino-frei      |
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
 | `src/konfig.cpp`        | Einstellungsliste fuer Display und Konsole         |
@@ -335,7 +346,7 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803), `NimBLE-Arduino` 2.6.0,
 | `src/web.cpp`           | Weboberflaeche, /update, JSON-API /api/v1          |
 | `src/bt_tastatur.cpp`   | BLE-Tastatur: Suchen, Koppeln, Berichte (NimBLE)   |
 | `src/tasten.{h,cpp}`    | HID-Tastencode -> VT100-Folge, DE/US, Arduino-frei |
-| `src/touch.cpp`         | Tippen/Wischen (AXS15231B-Touch), BOOT-Taste       |
+| `src/touch.cpp`         | Tippen, Wischen in 4 Richtungen, BOOT-Taste        |
 | `src/stecker_bild.h`    | Zeichnung der Rueckseite (Display und SVG)         |
 | `src/info.cpp`          | Inhalt von `info` und der Info-Seite               |
 | `src/einstellungen.cpp` | Einstellungen im NVS                               |

@@ -390,6 +390,104 @@ static void test_tastatur_berichte() {
   PRUEFE(gesendet == "B");
 }
 
+static std::string ansicht(const vt::Terminal &t, int z) {
+  char buf[128];
+  t.ansichtText(z, buf, sizeof(buf));
+  return buf;
+}
+
+static void test_verlauf() {
+  vt::Terminal t;
+  neu(t);
+  // Ohne Puffer: kein Verlauf, Blaettern ohne Wirkung
+  for (int i = 0; i < 30; ++i) t.feed("x\r\n");
+  PRUEFE(t.verlaufZeilen() == 0);
+  t.blaettern(5);
+  PRUEFE(t.ansichtVersatz() == 0);
+
+  static vt::Zelle puf[5 * vt::MAX_SPALTEN];
+  t.verlaufPuffer(puf, 5);
+  neu(t);
+  // 24 Zeilen, Cursor unten: Zeilen 0..23 fuellen, dann 3 weitere -> 3 im Verlauf
+  char b[16];
+  for (int i = 0; i < 27; ++i) {
+    snprintf(b, sizeof(b), "Z%d\r\n", i);
+    t.feed(b);
+  }
+  // nach 27 Zeilen + LF steht Z27-Zeile leer unten; oben ist Z4 -> Z0..Z3 im Verlauf
+  PRUEFE(t.verlaufZeilen() == 4);
+  PRUEFE(zeile(t, 0) == "Z4");
+  t.blaettern(2);
+  PRUEFE(t.ansichtVersatz() == 2);
+  PRUEFE(ansicht(t, 0) == "Z2");
+  PRUEFE(ansicht(t, 1) == "Z3");
+  PRUEFE(ansicht(t, 2) == "Z4");
+  t.geaendertLoeschen();
+  t.blaettern(100);  // begrenzt auf den Verlauf
+  PRUEFE(t.ansichtVersatz() == 4);
+  PRUEFE(ansicht(t, 0) == "Z0");
+  PRUEFE(t.zeileGeaendert(10));  // Blaettern zeichnet alles neu
+  t.blaettern(-1);
+  PRUEFE(ansicht(t, 0) == "Z1");
+  t.blaettern(-100);
+  PRUEFE(t.ansichtVersatz() == 0);
+  PRUEFE(ansicht(t, 0) == "Z4");
+  // Ring voll: die aeltesten fallen heraus (Platz fuer 5)
+  t.feed("Z27\r\nZ28\r\nZ29\r\n");
+  PRUEFE(t.verlaufZeilen() == 5);
+  t.blaettern(5);
+  PRUEFE(ansicht(t, 0) == "Z2");
+  PRUEFE(ansicht(t, 4) == "Z6");
+  PRUEFE(ansicht(t, 5) == "Z7");
+  // Empfang holt die Ansicht ans Ende
+  t.feed("a");
+  PRUEFE(t.ansichtVersatz() == 0);
+  // Rollbereich nicht ab Zeile 0: nichts in den Verlauf
+  t.verlaufLoeschen();
+  t.feed("\x1b[5;20r\x1b[20;1H\n\n");
+  PRUEFE(t.verlaufZeilen() == 0);
+  // Alternativbild: nichts in den Verlauf
+  t.feed("\x1b[r\x1b[?1049h\x1b[24;1H\n\n");
+  PRUEFE(t.verlaufZeilen() == 0);
+  t.feed("\x1b[?1049l\x1b[24;1H\n\n");
+  PRUEFE(t.verlaufZeilen() == 2);
+  // ED 3 loescht den Verlauf, ESC c nicht
+  t.feed("\x1b" "c");
+  PRUEFE(t.verlaufZeilen() == 2);
+  t.feed("\x1b[3J");
+  PRUEFE(t.verlaufZeilen() == 0);
+}
+
+static int blaettert = 0;
+static void blaettern_zaehlen(int r, void *) { blaettert += r; }
+
+static void test_blaettern_tasten() {
+  using namespace tasten;
+  PRUEFE(blaetterTaste(0x4B, M_LSHIFT) == 1);
+  PRUEFE(blaetterTaste(0x4E, M_RSHIFT) == -1);
+  PRUEFE(blaetterTaste(0x4B, 0) == 0);
+  PRUEFE(blaetterTaste(0x4B, M_LSHIFT | M_LSTRG) == 0);
+  PRUEFE(blaetterTaste(0x04, M_LSHIFT) == 0);
+  Optionen o;
+  Tastatur k;
+  gesendet.clear();
+  const uint8_t sbild[8] = {M_LSHIFT, 0, 0x4B, 0, 0, 0, 0, 0};
+  const uint8_t leer[8] = {0};
+  // Ohne Rueckruf geht die Folge an die Gegenstelle
+  k.bericht(sbild, 8, 1000, o, sende, nullptr);
+  PRUEFE(gesendet == "\x1b[5;2~");
+  k.bericht(leer, 8, 1010, o, sende, nullptr);
+  gesendet.clear();
+  o.blaettern = blaettern_zaehlen;
+  blaettert = 0;
+  k.bericht(sbild, 8, 2000, o, sende, nullptr);
+  PRUEFE(blaettert == 1);
+  PRUEFE(gesendet.empty());
+  k.takt(2600, o, sende, nullptr);  // Wiederholung blaettert weiter
+  PRUEFE(blaettert == 2);
+  PRUEFE(gesendet.empty());
+}
+
 int main() {
   test_text_und_crlf();
   test_cup_und_loeschen();
@@ -410,6 +508,8 @@ int main() {
   test_tasten_steuerung();
   test_tastatur_berichte();
   test_lf_mit_cr();
+  test_verlauf();
+  test_blaettern_tasten();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }

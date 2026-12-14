@@ -2,7 +2,7 @@ TODO ESP-VT100
 ==============
 
 UEBERSICHT
-3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
+(keine offenen Arbeitspunkte)
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner) - Board verliehen, fruehestens Ende Januar 2027 zurueck:
@@ -10,16 +10,11 @@ Hardware (JC3248W535C am Rechner) - Board verliehen, fruehestens Ende Januar 202
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
 4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA-Upload
 5. Einstellungsseite (0.5.0) - am Display ansehen/antippen, XON/XOFF mit Gegenstelle
+3. Verlauf/Zurueckblaettern (0.6.0) - nie geflasht: Wischen, Umschalt+Bild auf/ab
 
 Letzter Security-Scan: (noch keiner)
 Letzter Logik-Check: (noch keiner)
 Letzter kompletter Logik-Check: (noch keiner)
-
-
-[ ] 3. Scrollback
-    Zurueckblaettern per Wischgeste; PSRAM reicht fuer mehrere tausend
-    Zeilen. Wischen wechselt heute die Seite (Terminal, Info, Stecker);
-    Zurueckblaettern braeuchte einen anderen Bedienweg.
 
 
 PRUEFLISTE
@@ -89,3 +84,17 @@ dieser Gruppe warten darauf.
     - Seite am Display ansehen: Lesbarkeit, Zeilen treffen beim Tippen.
     - XON/XOFF mit einer echten Gegenstelle (z.B. Linux "stty ixon").
     - Startzeile von 20:2x noch nicht geflasht (COM11 war belegt).
+
+[ ] 3. Verlauf / Zurueckblaettern (0.6.0)
+    Bedienung entschieden (Nutzer 2026-12-14, Frage "Wie soll man im
+    Terminal zurueckblaettern?", Antwort "Beides": senkrechtes Wischen UND
+    Umschalt+Bild auf/ab). Gebaut und mit Host-Tests geprueft, nie
+    geflasht. Am Board pruefen:
+    - Wischen runter/hoch im Terminal blaettert je eine halbe Seite, quer
+      wechselt weiter die Seite (Schwelle 60 px reicht, keine Verwechslung).
+    - Kennung "Verlauf -n/m" oben rechts lesbar, verschwindet am Ende.
+    - Antippen im Verlauf springt ans Ende (nicht zur Info-Seite).
+    - Umschalt+Bild auf/ab an der BLE-Tastatur, auch gehalten.
+    - Dauerempfang: Bildaufbau beim Zurueckblaettern schnell genug
+      (jedes Blaettern zeichnet alle Zeilen neu).
+    - Info-Seite: "Verlauf n/4000", ps_malloc der 1,25 MB gelingt.

@@ -16,8 +16,9 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   aus(z, ctx);
   snprintf(z, sizeof(z), "Board: %s", BOARD_NAME);
   aus(z, ctx);
-  snprintf(z, sizeof(z), "Terminal: VT100, %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(),
-           g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
+  snprintf(z, sizeof(z), "Terminal: VT100, %dx%d, UART %lu Baud %s, UTF-8 %s, Verlauf %d/%d", g_term.spalten(),
+           g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus",
+           g_term.verlaufZeilen(), g_term.verlaufGroesse());
   aus(z, ctx);
   snprintf(z, sizeof(z), "Optionen: Handshake %s%s, Echo %s, Enter %s, LF %s, Ruecktaste %s",
            g_einst.xonxoff ? "XON/XOFF" : "aus", uartAngehalten() ? " (angehalten)" : "", g_einst.echo ? "an" : "aus",

@@ -4,7 +4,7 @@
 
 #define FW_NAME "ESP-VT100"
 // Bei jeder Aenderung zusammen mit CHANGES.txt hochzaehlen.
-#define FW_VERSION "0.5.0"
+#define FW_VERSION "0.6.0"
 
 #if defined(BOARD_ESP32S3_JC3248W535C)
 #define BOARD_NAME "Sunton/Guition JC3248W535C (ESP32-S3, 3.5\" 320x480 QSPI, Touch AXS15231B)"
@@ -52,6 +52,8 @@
 // Empfangspuffer des UART: muss die Zeit eines Bildaufbaus (rund 20 ms fuer
 // 300 KB ueber QSPI) bei der hoechsten Baudrate ueberbruecken.
 #define VT_UART_PUFFER 16384
+// Verlauf (Scrollback) im PSRAM: 4000 Zeilen x 320 Byte = 1,25 MB
+#define VT_VERLAUF_ZEILEN 4000
 
 // Mindestabstand zwischen zwei Bilduebertragungen und Cursor-Blinktakt
 #define VT_FLUSH_MS 25

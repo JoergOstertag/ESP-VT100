@@ -143,6 +143,12 @@ int strgZeichen(uint32_t cp) {
 
 }  // namespace
 
+int blaetterTaste(uint8_t u, uint8_t mod) {
+  if (!(mod & (M_LSHIFT | M_RSHIFT)) || (mod & (M_LSTRG | M_RSTRG | M_LALT | M_RALT | M_LGUI | M_RGUI)))
+    return 0;
+  return u == U_BILDAUF ? +1 : (u == U_BILDAB ? -1 : 0);
+}
+
 size_t taste(uint8_t u, uint8_t mod, bool feststell, bool num, const Optionen &opt, char *out) {
   const bool umschalt = mod & (M_LSHIFT | M_RSHIFT);
   const bool strg = mod & (M_LSTRG | M_RSTRG);
@@ -281,11 +287,16 @@ void Tastatur::bericht(const uint8_t *r, size_t n, uint32_t jetzt, const Optione
       ++led_zaehler_;
       continue;
     }
+    wdh_taste_ = k;
+    wdh_naechste_ = jetzt + WIEDERHOLUNG_NACH_MS;
+    const int bl = opt.blaettern ? blaetterTaste(k, mod_) : 0;
+    if (bl) {
+      opt.blaettern(bl, ctx);
+      continue;
+    }
     char b[16];
     const size_t len = taste(k, mod_, feststell_, num_, opt, b);
     if (len) aus(b, len, ctx);
-    wdh_taste_ = k;
-    wdh_naechste_ = jetzt + WIEDERHOLUNG_NACH_MS;
   }
 
   bool noch = false;
@@ -296,9 +307,14 @@ void Tastatur::bericht(const uint8_t *r, size_t n, uint32_t jetzt, const Optione
 
 void Tastatur::takt(uint32_t jetzt, const Optionen &opt, AusgabeFn aus, void *ctx) {
   if (wdh_taste_ == 0 || (int32_t)(jetzt - wdh_naechste_) < 0) return;
-  char b[16];
-  const size_t len = taste(wdh_taste_, mod_, feststell_, num_, opt, b);
-  if (len) aus(b, len, ctx);
+  const int bl = opt.blaettern ? blaetterTaste(wdh_taste_, mod_) : 0;
+  if (bl) {
+    opt.blaettern(bl, ctx);
+  } else {
+    char b[16];
+    const size_t len = taste(wdh_taste_, mod_, feststell_, num_, opt, b);
+    if (len) aus(b, len, ctx);
+  }
   wdh_naechste_ += WIEDERHOLUNG_ALLE_MS;
   // Lange nicht aufgerufen: nicht nachholen, sonst kommt ein Schwall
   if ((int32_t)(jetzt - wdh_naechste_) > (int32_t)WIEDERHOLUNG_ALLE_MS) wdh_naechste_ = jetzt + WIEDERHOLUNG_ALLE_MS;

@@ -286,3 +286,31 @@ Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis
 
 Nur Vermerk im TODO-Kopf und in der Gruppe Hardware der PRUEFLISTE; die
 Punkte 1, 2, 4, 5 bleiben offen. Kein Code geaendert.
+
+============================================================
+2026-12-14 15:08
+============================================================
+0.6.0: Verlauf zum Zurueckblaettern (Wischen hoch/runter, Umschalt+Bild auf/ab).
+
+Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis es wieder da ist"
+(danach TODO-Punkt 3 aufgegriffen; Frage nach der Bedienung, Antwort "Beides")
+
+- vt100: Ringpuffer fuer Zeilen, die oben aus dem Hauptbild rollen (nur
+  Rollbereich ab Zeile 0, nicht im Zweitbild); Puffer stellt der Aufrufer.
+  Ansichtsversatz mit blaettern()/ansichtEnde()/ansichtZelle(); jedes
+  empfangene Byte springt ans Ende. ESC [3J loescht den Verlauf, ESC c und
+  Groessenwechsel nicht.
+- main: 4000 Zeilen (1,25 MB) per ps_malloc; Wischen runter/hoch im
+  Terminal = halbe Seite zurueck/vor, Antippen im Verlauf = ans Ende.
+  Startzeile gekuerzt.
+- touch: Ereignisse WISCH_HOCH/WISCH_RUNTER (gleiche Schwelle 60 px/700 ms).
+- tasten: Optionen::blaettern; Umschalt+Bild auf/ab (ohne Strg/Alt/GUI)
+  geht dorthin statt ESC [5;2~, auch bei Wiederholung. bt_tastatur:
+  halbe Seite je Druck, jede gesendete Taste holt die Ansicht ans Ende.
+- anzeige: zeichnet die Ansicht, Cursor im Verlauf aus, Kennung
+  "Verlauf -n/m" oben rechts. info: "Verlauf n/m" in der Terminal-Zeile.
+- README, TODO (Punkt 3 in die PRUEFLISTE).
+
+Verifikation: test/host/run.sh unter Cygwin 164 Pruefungen, 0 Fehler
+(neu: test_verlauf, test_blaettern_tasten). pio run -e jc3248w535c
+erfolgreich, keine Warnungen aus src/. Nicht am Board geprueft (verliehen).

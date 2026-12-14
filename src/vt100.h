@@ -87,6 +87,26 @@ class Terminal {
   void lfMitCr(bool an) { lf_cr_ = an; }
   bool lfMitCr() const { return lf_cr_; }
 
+  // Verlauf (Scrollback): Zeilen, die oben aus dem Hauptbild rollen (nur
+  // bei Rollbereich ab Zeile 0, nicht im Alternativbild), landen in einem
+  // Ringpuffer, den der Aufrufer stellt (auf dem Board im PSRAM). Ohne
+  // Puffer gibt es keinen Verlauf. puf braucht zeilen * MAX_SPALTEN Zellen.
+  void verlaufPuffer(Zelle *puf, int zeilen);
+  int verlaufZeilen() const { return verlauf_anzahl_; }
+  int verlaufGroesse() const { return verlauf_max_; }
+  void verlaufLoeschen();
+  // Ansicht: 0 = aktuelles Bild, n = um n Zeilen in den Verlauf
+  // zurueckgeblaettert. blaettern(+n) geht zurueck (aelter), (-n) vor;
+  // begrenzt auf 0..verlaufZeilen(). Jedes empfangene Byte stellt die
+  // Ansicht wieder auf 0 (wie xterm scrollTtyOutput).
+  void blaettern(int n);
+  void ansichtEnde() { if (versatz_) { versatz_ = 0; allesGeaendert(); } }
+  int ansichtVersatz() const { return versatz_; }
+  // Zelle der ANSICHT (beachtet den Versatz); Zeile 0 = oberste sichtbare.
+  const Zelle &ansichtZelle(int zeile, int spalte) const;
+  // Fuer Tests: Text einer Zeile der Ansicht
+  int ansichtText(int z, char *buf, int max) const;
+
   // Geaenderte Zeilen seit dem letzten loeschen
   bool zeileGeaendert(int z) const { return dirty_[z]; }
   void geaendertLoeschen();
@@ -183,6 +203,13 @@ class Terminal {
   void *klingel_ctx_ = nullptr;
 
   Statistik stat_{};
+
+  void verlaufAblegen(int zeile);
+  Zelle *verlauf_ = nullptr;
+  int verlauf_max_ = 0;
+  int verlauf_start_ = 0;   // Index der aeltesten Zeile
+  int verlauf_anzahl_ = 0;
+  int versatz_ = 0;
 };
 
 }  // namespace vt

@@ -299,8 +299,18 @@ void btAufgabe(void *) {
   }
 }
 
-// Eingetipptes: mit lokalem Echo, falls eingestellt
-void senden(const char *d, size_t n, void *) { uartEingabe(reinterpret_cast<const uint8_t *>(d), n); }
+// Eingetipptes: mit lokalem Echo, falls eingestellt. Jede gesendete Taste
+// holt die Ansicht aus dem Verlauf zurueck ans Ende.
+void senden(const char *d, size_t n, void *ctx) {
+  static_cast<vt::Terminal *>(ctx)->ansichtEnde();
+  uartEingabe(reinterpret_cast<const uint8_t *>(d), n);
+}
+
+// Umschalt+Bild auf/ab: eine halbe Bildschirmhoehe im Verlauf
+void blaettern(int richtung, void *ctx) {
+  vt::Terminal *t = static_cast<vt::Terminal *>(ctx);
+  t->blaettern(richtung * (t->zeilen() / 2));
+}
 
 }  // namespace
 
@@ -328,7 +338,7 @@ void btInit() {
                 s_gekoppelt ? ", warte auf Verbindung" : " -- \"bt koppeln\" oder Knopf auf der Info-Seite");
 }
 
-void btLoop(const vt::Terminal &t) {
+void btLoop(vt::Terminal &t) {
   tasten::Optionen o;
   o.layout = g_einst.layout_us ? tasten::Layout::US : tasten::Layout::DE;
   o.utf8 = g_einst.utf8;
@@ -336,6 +346,7 @@ void btLoop(const vt::Terminal &t) {
   o.block_anwendung = t.blockAnwendung();
   o.lnm = t.zeilenvorschubModus() || g_einst.enter_crlf;
   o.backspace_bs = g_einst.bs_08;
+  o.blaettern = blaettern;
   const uint32_t jetzt = millis();
 
   if (s_getrennt) {
@@ -352,13 +363,13 @@ void btLoop(const vt::Terminal &t) {
     // Im Report-Protokoll kommen auch Medientasten u.ae. (andere Laenge)
     if (!s_boot && b.laenge != 8) continue;
     const uint32_t leds = s_tastatur.ledZaehler();
-    s_tastatur.bericht(b.daten, b.laenge, jetzt, o, senden, nullptr);
+    s_tastatur.bericht(b.daten, b.laenge, jetzt, o, senden, &t);
     if (s_tastatur.ledZaehler() != leds) {
       s_led_wert = s_tastatur.leds();
       s_led_schreiben = true;
     }
   }
-  s_tastatur.takt(jetzt, o, senden, nullptr);
+  s_tastatur.takt(jetzt, o, senden, &t);
   // Num-Lock ist anfangs an; die Tastatur erfaehrt es nach dem Verbinden
   s_led_wert = s_tastatur.leds();
 }

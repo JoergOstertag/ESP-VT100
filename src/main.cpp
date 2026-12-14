@@ -48,6 +48,11 @@ void setup() {
   konfigAnwenden();
   g_term.antwortRueckruf(antwort, nullptr);
   g_term.klingelRueckruf(klingel, nullptr);
+  // Verlauf im PSRAM (VT_VERLAUF_ZEILEN x 80 Zellen x 4 Byte)
+  if (void *p = ps_malloc(sizeof(vt::Zelle) * vt::MAX_SPALTEN * VT_VERLAUF_ZEILEN))
+    g_term.verlaufPuffer(static_cast<vt::Zelle *>(p), VT_VERLAUF_ZEILEN);
+  else
+    Serial.print("[vt] kein PSRAM fuer den Verlauf -- Zurueckblaettern aus\r\n");
 
   anzeigeInit(g_einst.helligkeit);
   touchInit();
@@ -62,7 +67,7 @@ void setup() {
   char kopf[256];
   snprintf(kopf, sizeof(kopf),
            "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Wischen: Info, Einstellungen, WLAN, Stecker. Konsole \"help\", Web " GERAETE_NAME ".local\r\n"
+           "Wischen quer: Seiten, hoch/runter: Verlauf. Konsole \"help\", Web " GERAETE_NAME ".local\r\n"
            "BLE-Tastatur: Info-Seite, Knopf \"Tastatur koppeln\".\r\n\r\n",
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
@@ -89,7 +94,16 @@ void loop() {
   // nach rechts = vorige; Antippen: vom Terminal zur Info-Seite, von jeder
   // anderen Seite zurueck zum Terminal -- ausser auf dem Knopf "Tastatur
   // koppeln" der Info-Seite; BOOT-Taste = naechste Seite.
+  // Im Terminal: Wischen nach unten blaettert eine halbe Seite zurueck in den
+  // Verlauf, nach oben wieder vor; Antippen im Verlauf springt ans Ende.
+  const bool im_terminal = anzeigeSeite() == Seite::TERMINAL;
   switch (touchEreignis()) {
+    case TouchEreignis::WISCH_RUNTER:
+      if (im_terminal) g_term.blaettern(g_term.zeilen() / 2);
+      break;
+    case TouchEreignis::WISCH_HOCH:
+      if (im_terminal) g_term.blaettern(-(g_term.zeilen() / 2));
+      break;
     case TouchEreignis::WISCH_LINKS:
     case TouchEreignis::TASTE:
       anzeigeSeiteWeiter(+1);
@@ -104,6 +118,8 @@ void loop() {
         btKoppeln();
       else if (anzeigeEinstTipp(x, y))
         ;  // Einstellungsseite: Tippen aendert Werte, bleibt auf der Seite
+      else if (im_terminal && g_term.ansichtVersatz() > 0)
+        g_term.ansichtEnde();
       else
         anzeigeSeite(anzeigeSeite() == Seite::TERMINAL ? Seite::INFO : Seite::TERMINAL);
       break;
