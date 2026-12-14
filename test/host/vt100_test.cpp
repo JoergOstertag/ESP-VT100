@@ -295,6 +295,22 @@ static void test_unbekannt_druckbar() {
   PRUEFE(strncmp(u, "ESC[?", 5) == 0);
 }
 
+// Komplett-Check: CNL/CPL halten wie CUD/CUU am Rollbereich an
+static void test_cnl_cpl_rollbereich() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\x1b[5;10r\x1b[7;5H\x1b[9E");  // im Bereich: bis Unterkante 10
+  PRUEFE(t.cursorZeile() == 9 && t.cursorSpalte() == 0);
+  t.feed("\x1b[7;5H\x1b[9F");             // bis Oberkante 5
+  PRUEFE(t.cursorZeile() == 4 && t.cursorSpalte() == 0);
+  t.feed("\x1b[12;5H\x1b[99E");           // unter dem Bereich: bis Bildrand
+  PRUEFE(t.cursorZeile() == 23);
+  t.feed("\x1b[2;5H\x1b[99F");            // ueber dem Bereich: bis Zeile 1
+  PRUEFE(t.cursorZeile() == 0);
+  t.feed("\x1b[7;5H\x1b[9A");             // CUU unveraendert
+  PRUEFE(t.cursorZeile() == 4 && t.cursorSpalte() == 4);
+}
+
 int main() {
   test_text_und_crlf();
   test_cup_und_loeschen();
@@ -314,6 +330,7 @@ int main() {
   test_utf8_ungueltig();
   test_sgr_doppelpunkt();
   test_unbekannt_druckbar();
+  test_cnl_cpl_rollbereich();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }

@@ -8,11 +8,11 @@ UEBERSICHT
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
-4. 0.2.1 bauen und flashen - nur Host-Test, nicht mit pio gebaut
+4. 0.2.2 bauen und flashen - nur Host-Test, nicht mit pio gebaut
 
-Letzter Security-Scan: 2026-12-13 (0.2.1, Baum + Historie: keine Secrets)
-Letzter Logik-Check: 2026-12-13 (0.2.1, alle Befunde behoben)
-Letzter kompletter Logik-Check: 2026-12-13 (0.2.1, ganzer Quelltext + Fuzz)
+Letzter Security-Scan: 2026-12-14 (0.2.2, Baum + Historie: keine Secrets)
+Letzter Logik-Check: 2026-12-14 (0.2.2, alle Befunde behoben)
+Letzter kompletter Logik-Check: 2026-12-14 (0.2.2, Quelltext, Doku, clang-tidy, Fuzz)
 
 
 [ ] 2. Tastatur am Geraet
@@ -48,9 +48,11 @@ Hardware: JC3248W535C am Rechner
     - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
       Ueberlauf-Zaehler muss 0 bleiben.
     - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.
+    - P5 am Siebdruck: "B+" (Steckerzeichnung) oder "BAT+" (README)?
+      Die falsche Stelle angleichen.
 
-[ ] 4. 0.2.1 bauen und flashen
-    0.2.1 ist nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
+[ ] 4. 0.2.2 bauen und flashen
+    0.2.1/0.2.2 sind nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
     mit "pio run -e jc3248w535c" gebaut (in der Cloud-Umgebung gesperrt).
     Bauen (ohne Warnungen erwartet), flashen, dann pruefen:
     - "info": Zeilen "UART:" und "UART-Fehler: ... Unterbrechung 0".
@@ -58,3 +60,4 @@ Hardware: JC3248W535C am Rechner
     - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
       Statuszeile bleibt stehen (DECSTBM begrenzt).
     - "format 7E1 " (mit Leerzeichen) wird angenommen.
+    - Startmeldung "Ver: 0.2.2".

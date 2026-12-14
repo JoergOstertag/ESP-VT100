@@ -142,3 +142,44 @@ Verifikation:
   syntaktisch geprueft (g++ -Wall -Wextra -Wformat=2): ohne Warnungen.
 - NICHT mit PlatformIO gebaut (Registry in der Cloud-Umgebung gesperrt)
   und NICHT auf dem Board gelaufen -- siehe TODO 4.
+
+============================================================
+2026-12-14 06:30
+============================================================
+0.2.2: Komplett-Check (Secrets, ganzer Quelltext, Doku, Werkzeuge).
+
+Prompt: "Mache den Komplett Check"
+
+Geprueft:
+- Secrets: Baum und ganze Historie erneut -- keine Zugangsdaten. Alte
+  Commits enthalten noch Rechnername/COM-Ports/SVN-Adresse (harmlos,
+  Historie bleibt unveraendert).
+- Jede Quelldatei gelesen (auch board_info.h, stecker_bild.h, touch,
+  uart_term, test/host/*, Board-JSON) und die Aenderungen aus 0.2.1 neu
+  bewertet.
+- Compiler: vt100.cpp mit -Wpedantic -Wshadow -Wconversion
+  -Wsign-conversion -Wcast-qual: nur Vorzeichen-Hinweise an Stellen, deren
+  Werte per Konstruktion nicht negativ sind. gcc -fanalyzer: nichts.
+  clang-tidy (bugprone, cert, clang-analyzer): siehe unten, sonst nur
+  dieselben Breitenhinweise.
+- Steckerseite: 50 Texte, 24 Pins automatisch auf Ueberlappung und
+  Bildrand geprueft -- keine.
+- Fuzz: 2000 x 4000 Bytes/Sequenzen (auch ":"-Farben, CNL/CPL,
+  Rollbereich, UTF-8-Grenzfaelle), ASan + UBSan: keine Fehler.
+
+Behoben:
+- CNL/CPL (CSI n E/F) hielten anders als CUD/CUU nicht am Rollbereich;
+  alle vier laufen jetzt ueber cursorHoch()/cursorRunter().
+- UTF-8-Startbytes nach RFC 3629 als Bereiche (C2..DF, E0..EF, F0..F4)
+  geprueft; die doppelte '?'-Verzweigung aus 0.2.1 entfaellt
+  (clang-tidy bugprone-branch-clone).
+- README: verunglueckter Satz unter "Umfang" aus 0.2.1, CSI-Liste neu
+  umbrochen.
+
+Offen (TODO 1): README nennt an P5 "B-, BAT+", die Steckerzeichnung
+"B-", "B+" -- am Siebdruck nachsehen.
+
+Verifikation:
+- test/host/run.sh: 82 Pruefungen, 0 Fehler (5 neue fuer CNL/CPL).
+- Wie 0.2.1 NICHT mit PlatformIO gebaut (Registry hier gesperrt) und
+  nicht auf dem Board gelaufen -- TODO 4.

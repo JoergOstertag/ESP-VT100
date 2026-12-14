@@ -307,17 +307,16 @@ void Terminal::feed(uint8_t b) {
     return;
   }
   if (utf8_rest_ > 0) zeichen('?');  // abgebrochene Folge
-  if (b == 0xC0 || b == 0xC1 || b >= 0xF5) {
-    // Startbytes ueberlanger Folgen (C0/C1) und jenseits U+10FFFF: ungueltig
-    utf8_rest_ = 0;
-    zeichen('?');
-  } else if ((b & 0xE0) == 0xC0) {
+  // Gueltige Startbytes nach RFC 3629: C2..DF (2 Byte), E0..EF (3),
+  // F0..F4 (4). Alles andere -- verwaistes Folgebyte 80..BF, C0/C1
+  // (nur fuer ueberlange Folgen), F5..FF (jenseits U+10FFFF) -- wird '?'.
+  if (b >= 0xC2 && b <= 0xDF) {
     utf8_cp_ = b & 0x1F;
     utf8_rest_ = 1;
-  } else if ((b & 0xF0) == 0xE0) {
+  } else if (b >= 0xE0 && b <= 0xEF) {
     utf8_cp_ = b & 0x0F;
     utf8_rest_ = 2;
-  } else if ((b & 0xF8) == 0xF0) {
+  } else if (b >= 0xF0 && b <= 0xF4) {
     utf8_cp_ = b & 0x07;
     utf8_rest_ = 3;
   } else {
@@ -444,6 +443,25 @@ void Terminal::klemmen() {
     cz_ = klemm(cz_, oben_, unten_);
   else
     cz_ = klemm(cz_, 0, zeilen_ - 1);
+}
+
+// CUU/CPL: n Zeilen hoch. Steht der Cursor im oder unter dem Rollbereich,
+// haelt er an dessen Oberkante (VT100/xterm), sonst erst am Bildrand.
+void Terminal::cursorHoch(int n) {
+  const int alt = cz_;
+  cz_ -= n;
+  if (alt >= oben_ && cz_ < oben_) cz_ = oben_;
+  wrapnext_ = false;
+  klemmen();
+}
+
+// CUD/VPR/CNL: n Zeilen runter, haelt entsprechend an der Unterkante.
+void Terminal::cursorRunter(int n) {
+  const int alt = cz_;
+  cz_ += n;
+  if (alt <= unten_ && cz_ > unten_) cz_ = unten_;
+  wrapnext_ = false;
+  klemmen();
 }
 
 void Terminal::cursorAuf(int z, int s) {
@@ -609,17 +627,11 @@ void Terminal::csiEnde(uint8_t b) {
 
   switch (b) {
     case 'A':  // CUU
-      cz_ -= p1;
-      cz_ = cz_ < oben_ && (cz_ + p1) >= oben_ ? oben_ : cz_;
-      wrapnext_ = false;
-      klemmen();
+      cursorHoch(p1);
       break;
     case 'B':  // CUD
     case 'e':  // VPR
-      cz_ += p1;
-      cz_ = cz_ > unten_ && (cz_ - p1) <= unten_ ? unten_ : cz_;
-      wrapnext_ = false;
-      klemmen();
+      cursorRunter(p1);
       break;
     case 'C':  // CUF
     case 'a':  // HPR
@@ -632,17 +644,13 @@ void Terminal::csiEnde(uint8_t b) {
       wrapnext_ = false;
       klemmen();
       break;
-    case 'E':  // CNL
-      cz_ += p1;
+    case 'E':  // CNL = CUD + Zeilenanfang (haelt wie CUD am Rollbereich)
+      cursorRunter(p1);
       cs_ = 0;
-      wrapnext_ = false;
-      klemmen();
       break;
-    case 'F':  // CPL
-      cz_ -= p1;
+    case 'F':  // CPL = CUU + Zeilenanfang
+      cursorHoch(p1);
       cs_ = 0;
-      wrapnext_ = false;
-      klemmen();
       break;
     case 'G':  // CHA
     case '`':  // HPA

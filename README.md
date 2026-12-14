@@ -124,11 +124,11 @@ zurueck zum Terminal. Der Empfang laeuft dabei weiter.
 - ESC: 7/8 (Cursor sichern), D/E/M (Index), H (Tab setzen), c (Reset),
   Z (Kennung), `#8` (Testbild E), `(`/`)` Zeichensatz G0/G1 (ASCII, UK,
   DEC-Grafik fuer Linien)
-- CSI: Cursor A B C D E F G H f d e a \`, Loeschen J K X, Einfuegen/Loeschen
-  @ P L M, Rollen S T, Rollbereich r (Unterkante hinter der letzten Zeile
-  wird wie bei xterm auf die letzte Zeile begrenzt), Tabs I Z g, REP b,
-  s/u, SGR m,
-  DSR n (Status, Cursorposition), DA c, DA2 `>c`, DECREQTPARM x, DECSTR
+- CSI: Cursor A B C D E F G H f d e a \` (A B E F halten am Rollbereich),
+  Loeschen J K X, Einfuegen/Loeschen @ P L M, Rollen S T, Rollbereich r
+  (Unterkante hinter der letzten Zeile wird wie bei xterm auf die letzte
+  Zeile begrenzt), Tabs I Z g, REP b, s/u, SGR m, DSR n (Status,
+  Cursorposition), DA c, DA2 `>c`, DECREQTPARM x, DECSTR
 - Modi: Einfuegen (4), LNM (20), `?5` Bild invers, `?6` Ursprung,
   `?7` Zeilenumbruch, `?25` Cursor, `?47`/`?1047`/`?1049` Zweitbild
   (vim, less, top)
@@ -151,9 +151,8 @@ Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
 Die Firmware benutzt kein WLAN; deshalb gibt es weder OTA-Update noch
 Weboberflaeche noch JSON-API. Geflasht wird per USB.
 
-Sie haengt nicht an der gemeinsamen Bibliothek unter
-der Arbeitsumgebung des Autors und baut deshalb auch ausserhalb dieser
-Arbeitsumgebung mit einer normalen PlatformIO-Installation.
+Sie haengt an keiner gemeinsamen Bibliothek aus der Arbeitsumgebung des
+Autors und baut deshalb mit einer normalen PlatformIO-Installation.
 
 ## Bauen und flashen
 

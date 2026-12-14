@@ -119,6 +119,8 @@ class Terminal {
   void loeschen(int z, int von, int bis);  // Spalten [von,bis)
   void loeschenZeilen(int von, int bis);   // Zeilen [von,bis)
   void cursorAuf(int z, int s);            // beachtet DECOM
+  void cursorHoch(int n);                  // CUU/CPL, haelt am Rollbereich
+  void cursorRunter(int n);                // CUD/VPR/CNL, ebenso
   void klemmen();
   void tabsVorgabe();
   void speichern();
