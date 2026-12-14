@@ -5,7 +5,7 @@ UEBERSICHT
 3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
 
 PRUEFLISTE - UEBERSICHT
-Hardware (JC3248W535C am Rechner):
+Hardware (JC3248W535C am Rechner) - Board verliehen, fruehestens Ende Januar 2027 zurueck:
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
 4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA-Upload
@@ -27,6 +27,10 @@ PRUEFLISTE
 
 Hardware: JC3248W535C am Rechner
 --------------------------------
+Das Board ist verliehen (Nutzer 2026-12-14: "board ist aktuell verliehen und
+e dauert mindestens bis Ende Januar bis es wieder da ist"). Alle Punkte
+dieser Gruppe warten darauf.
+
 [ ] 1. Erster Lauf am Board
     Am 2026-12-13 auf das Kangoo-Display-2 (COM11 an joergo) geflasht:
     Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,

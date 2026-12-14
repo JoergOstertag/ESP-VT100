@@ -276,3 +276,13 @@ pio.sh run -e jc3248w535c_ota -t upload: der Fehler "emb_ota_esphome.py:
 No such file" ist weg; der Upload scheiterte dann an "Host esp-vt100.local
 Not Found" - das Board war weder per IP noch am USB erreichbar. Der
 OTA-Upload bleibt in PRUEFLISTE 4.
+
+============================================================
+2026-12-14 14:46
+============================================================
+TODO: Pruefliste Hardware wartet, Board bis mindestens Ende Januar 2027 verliehen.
+
+Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis es wieder da ist"
+
+Nur Vermerk im TODO-Kopf und in der Gruppe Hardware der PRUEFLISTE; die
+Punkte 1, 2, 4, 5 bleiben offen. Kein Code geaendert.
