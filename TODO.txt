@@ -8,7 +8,7 @@ PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
-4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA (Werkzeugfehler)
+4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA-Upload
 5. Einstellungsseite (0.5.0) - am Display ansehen/antippen, XON/XOFF mit Gegenstelle
 
 Letzter Security-Scan: (noch keiner)
@@ -74,10 +74,9 @@ Hardware: JC3248W535C am Rechner
     - Hotspot mit Captive Portal am Handy (lief nur kurz, unbenutzt).
     - Konsole "wifi": Scan-Liste, Passwort als '*'.
     - WLAN-Seite am Display: QR-Code mit dem Handy scannen.
-    - OTA: pio.sh run -e jc3248w535c_ota -t upload scheitert am Werkzeug
-      (global/tools/emb_ota_upload.py Zeile 70 sucht unter Windows in
-      USERPROFILE statt HOME) - nach dessen Korrektur erneut versuchen;
-      /update im Browser mit Passwort.
+    - OTA: pio.sh run -e jc3248w535c_ota -t upload mit erreichbarem Board
+      (Werkzeugfehler in global r37983 behoben, Upload selbst noch nie
+      durchgelaufen); /update im Browser mit Passwort.
     - WLAN und BLE-Tastatur gleichzeitig: Tasten ohne Aussetzer.
     - Signal nur -85 dBm: Verbindung ueber laengere Zeit beobachten.
 

@@ -261,3 +261,18 @@ USB-C, 3,3 V an P2/P4/microSD, BTL 5 V am Lautsprecher. README: Abschnitt
 "Spannungen" mit Quellenangabe; P1-Belegung jetzt auch durch den
 Schaltplan belegt (noch nicht gemessen). IC-Typen IP5306/NS4168 nur aus
 Pinbelegung und Forum, so gekennzeichnet. Nicht am Board nachgemessen.
+
+============================================================
+2026-12-14 09:05
+============================================================
+OTA-Werkzeug korrigiert (global r37983); Upload selbst noch nicht belegt
+
+Prompt: "ja, korrigiere emb_ota_upload.py und pushe dann"
+
+global/tools/emb_ota_upload.py bildet den Werkzeugpfad jetzt aus $HOME
+(wie emb_config_orte.heim()) statt aus expanduser("~"), das unter
+Windows-Python USERPROFILE nimmt. Erneuter Lauf von
+pio.sh run -e jc3248w535c_ota -t upload: der Fehler "emb_ota_esphome.py:
+No such file" ist weg; der Upload scheiterte dann an "Host esp-vt100.local
+Not Found" - das Board war weder per IP noch am USB erreichbar. Der
+OTA-Upload bleibt in PRUEFLISTE 4.
