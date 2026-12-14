@@ -6,6 +6,7 @@
 #include "config.h"
 #include "einstellungen.h"
 #include "info.h"
+#include "netz.h"
 #include "uart_term.h"
 
 namespace {
@@ -124,6 +125,54 @@ void hilfeZeile(const char *befehl, const char *text) { Serial.printf("  %-22s #
 
 bool istWort(const char *a, const char *b) { return strcasecmp(a, b) == 0; }
 
+// "telnet"                 Zustand
+// "telnet <host> [port]"   Ziel speichern und verbinden
+// "telnet verbinden"       zum gespeicherten Ziel verbinden
+// "telnet auto an|aus"     beim Start/nach Abbruch selbst verbinden
+void telnetBefehl(char *arg) {
+  if (*arg == 0) {
+    netzInfo(zeileAus, nullptr, true);
+    return;
+  }
+  char *zweites = strchr(arg, ' ');
+  if (zweites) {
+    *zweites++ = 0;
+    while (*zweites == ' ') ++zweites;
+  } else {
+    zweites = arg + strlen(arg);
+  }
+  if (istWort(arg, "auto")) {
+    if (!istWort(zweites, "an") && !istWort(zweites, "aus")) {
+      Serial.print("telnet auto an|aus\r\n");
+      return;
+    }
+    g_einst.telnet_auto = istWort(zweites, "an");
+    einstellungenSpeichern();
+    Serial.printf("Telnet automatisch: %s\r\n", g_einst.telnet_auto ? "an" : "aus");
+    return;
+  }
+  if (istWort(arg, "verbinden")) {
+    telnetVerbinden();
+    return;
+  }
+  if (!einstellungenHostGueltig(arg)) {
+    Serial.print("Server: IP-Adresse oder Name (Buchstaben, Ziffern, . - : _)\r\n");
+    return;
+  }
+  long port = TELNET_PORT_VORGABE;
+  if (*zweites) {
+    port = atol(zweites);
+    if (port < 1 || port > 65535) {
+      Serial.print("Port 1..65535 erwartet\r\n");
+      return;
+    }
+  }
+  einstellungenText(g_einst.telnet_host, sizeof(g_einst.telnet_host), arg);
+  g_einst.telnet_port = (uint16_t)port;
+  einstellungenSpeichern();
+  telnetVerbinden();
+}
+
 void befehl(char *z) {
   // Leerzeichen am Ende entfernen: "format 7E1 " oder "utf8 an " sollen
   // genauso wirken wie ohne (Vergleiche sind exakt, siehe istWort()).
@@ -229,13 +278,39 @@ void befehl(char *z) {
     testbild();
     Serial.print("Testbild gezeichnet\r\n");
   } else if (istWort(z, "senden")) {
-    uartSenden(reinterpret_cast<const uint8_t *>(arg), strlen(arg));
-    uartSenden(reinterpret_cast<const uint8_t *>("\r"), 1);
-    Serial.printf("gesendet: \"%s\" + CR\r\n", arg);
+    terminalSenden(reinterpret_cast<const uint8_t *>(arg), strlen(arg));
+    terminalSenden(reinterpret_cast<const uint8_t *>("\r"), 1);
+    Serial.printf("gesendet an %s: \"%s\" + CR\r\n", telnetVerbunden() ? "Telnet" : "UART", arg);
   } else if (istWort(z, "tastatur")) {
     s_tastatur = true;
-    Serial.print("Tastatur-Modus: alle Eingaben gehen an die Terminal-Schnittstelle.\r\n"
-                 "Zurueck zur Konsole mit Strg-]\r\n");
+    Serial.printf("Tastatur-Modus: alle Eingaben gehen an %s.\r\n"
+                  "Zurueck zur Konsole mit Strg-]\r\n",
+                  telnetVerbunden() ? "den Telnet-Server" : "die Terminal-Schnittstelle");
+  } else if (istWort(z, "telnet")) {
+    telnetBefehl(arg);
+  } else if (istWort(z, "trennen")) {
+    telnetTrennen();
+  } else if (istWort(z, "wlan")) {
+    netzInfo(zeileAus, nullptr, true);
+  } else if (istWort(z, "wlan-ssid")) {
+    if (strlen(arg) > 32) {
+      Serial.print("SSID: hoechstens 32 Zeichen\r\n");
+      return;
+    }
+    // Leer = kein Netz, nur eigener Zugangspunkt
+    einstellungenText(g_einst.wlan_ssid, sizeof(g_einst.wlan_ssid), arg);
+    einstellungenSpeichern();
+    netzWlanNeu();
+  } else if (istWort(z, "wlan-passwort")) {
+    const size_t l = strlen(arg);
+    if (l != 0 && (l < 8 || l > 64)) {
+      Serial.print("Passwort: 8..63 Zeichen (64 = Hex-Schluessel), leer = offenes Netz\r\n");
+      return;
+    }
+    einstellungenText(g_einst.wlan_pw, sizeof(g_einst.wlan_pw), arg);
+    einstellungenSpeichern();
+    Serial.print("WLAN-Passwort gespeichert\r\n");
+    netzWlanNeu();
   } else if (istWort(z, "mitlesen")) {
     if (istWort(arg, "an") || istWort(arg, "aus")) uartMitlesen(istWort(arg, "an"));
     Serial.printf("Mitlesen: %s\r\n", uartMitlesenAktiv() ? "an" : "aus");
@@ -278,7 +353,14 @@ void konsoleHilfe() {
   hilfeZeile("reset", "Terminal zuruecksetzen (wie ESC c)");
   hilfeZeile("test", "Testbild: Farben, Attribute, Linien, Umlaute");
   hilfeZeile("senden ls -l", "Text + CR an die Terminal-Schnittstelle senden");
-  hilfeZeile("tastatur", "Tastatur an die Schnittstelle, Strg-] beendet");
+  hilfeZeile("tastatur", "Tastatur an die Quelle (UART/Telnet), Strg-] beendet");
+  hilfeZeile("telnet 192.168.1.5 23", "Telnet-Ziel speichern und verbinden (Port: 23)");
+  hilfeZeile("telnet verbinden", "zum gespeicherten Ziel verbinden");
+  hilfeZeile("telnet auto an", "beim Start und nach Abbruch selbst verbinden");
+  hilfeZeile("trennen", "Telnet-Verbindung beenden (UART ist wieder Quelle)");
+  hilfeZeile("wlan", "WLAN-, Zugangspunkt- und Telnet-Zustand");
+  hilfeZeile("wlan-ssid MeinNetz", "WLAN eintragen (leer: nur eigener Zugangspunkt)");
+  hilfeZeile("wlan-passwort geheim", "WLAN-Passwort (leer: offenes Netz)");
   hilfeZeile("mitlesen an", "empfangene Bytes lesbar hier mitschreiben");
   hilfeZeile("seite", "Display: naechste Seite (Terminal, Info, Stecker)");
   hilfeZeile("seite stecker", "Display: Rueckseite mit allen Steckern zeigen");
@@ -303,7 +385,7 @@ void konsoleLoop() {
         Serial.print("\r\nTastatur-Modus beendet\r\n");
       } else {
         const uint8_t b = (uint8_t)c;
-        uartSenden(&b, 1);
+        terminalSenden(&b, 1, true);
       }
       continue;
     }

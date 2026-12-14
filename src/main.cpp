@@ -1,6 +1,8 @@
 // ESP-VT100: VT100-Terminal auf dem JC3248W535C. Was am UART-Stecker
 // ankommt, wird dargestellt; Antworten des Terminals (DA, Cursorposition)
-// gehen auf demselben UART zurueck. Bedienung ueber die USB-Konsole.
+// gehen auf demselben UART zurueck. Alternativ ist eine Telnet-Verbindung
+// ueber WLAN die Quelle (netz.cpp). Bedienung ueber die USB-Konsole und
+// die Konfigurationsseite im Browser.
 #include <Arduino.h>
 
 #include "anzeige.h"
@@ -9,6 +11,7 @@
 #include "einstellungen.h"
 #include "info.h"
 #include "konsole.h"
+#include "netz.h"
 #include "touch.h"
 #include "uart_term.h"
 
@@ -16,7 +19,8 @@ vt::Terminal g_term;
 
 namespace {
 
-void antwort(const char *d, size_t n, void *) { uartSenden(reinterpret_cast<const uint8_t *>(d), n); }
+// Antworten des Terminals an die aktive Quelle (UART oder Telnet)
+void antwort(const char *d, size_t n, void *) { terminalSenden(reinterpret_cast<const uint8_t *>(d), n); }
 void klingel(void *) { anzeigeKlingel(); }
 
 }  // namespace
@@ -43,6 +47,7 @@ void setup() {
   anzeigeInit(g_einst.helligkeit);
   touchInit();
   uartStart();
+  netzStart();
 
   // Startzeilen auf dem Display. Fett nur beim VT100: die aelteren
   // Emulationen kennen "ESC [ 1 m" nicht und zeigten es als Text.
@@ -50,7 +55,7 @@ void setup() {
   char kopf[200];
   snprintf(kopf, sizeof(kopf),
            "%s" FW_NAME " " FW_VERSION "%s  %s, UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
-           "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n\r\n",
+           "Wischen: Info/Stecker. Bedienung: USB-Konsole \"help\", http://" NETZ_HOSTNAME ".local/\r\n\r\n",
            vt100 ? "\x1b[1m" : "", vt100 ? "\x1b[0m" : "", vt::EMULATIONEN[(int)g_term.emulation()].name,
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
@@ -64,7 +69,13 @@ void loop() {
   konsoleLoop();
   // Hoechstens 4 KB je Runde, damit Konsole, Touch und Bildaufbau
   // auch bei Dauerempfang drankommen.
-  uartPumpe(g_term, 4096);
+  // Quelle: Telnet, solange verbunden (der UART wird dann geleert und
+  // gezaehlt), sonst der UART.
+  netzLoop(g_term, 4096);
+  if (telnetVerbunden())
+    uartVerwerfen(4096);
+  else
+    uartPumpe(g_term, 4096);
   // Wischen nach links = naechste Seite (Terminal -> Info -> Stecker),
   // nach rechts = vorige; Antippen: vom Terminal zur Info-Seite, von jeder
   // anderen Seite zurueck zum Terminal; BOOT-Taste = naechste Seite.

@@ -8,7 +8,32 @@
 #include "vt100.h"
 
 Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT,
-                         (uint8_t)vt::Emulation::VT100};
+                         (uint8_t)vt::Emulation::VT100,
+                         "", "", "", "", TELNET_PORT_VORGABE, false};
+
+void einstellungenText(char *ziel, size_t groesse, const char *quelle) {
+  strncpy(ziel, quelle, groesse - 1);
+  ziel[groesse - 1] = 0;
+}
+
+bool einstellungenHostGueltig(const char *h) {
+  const size_t n = strlen(h);
+  if (n == 0 || n > 63) return false;
+  for (size_t i = 0; i < n; ++i) {
+    const char c = h[i];
+    if (!isalnum((unsigned char)c) && c != '.' && c != '-' && c != ':' && c != '_') return false;
+  }
+  return true;
+}
+
+namespace {
+// String aus dem NVS in ein festes Feld; zu lange Eintraege werden
+// verworfen statt abgeschnitten (ein halbes Passwort hilft niemandem).
+void ladeText(Preferences &p, const char *schluessel, char *ziel, size_t groesse) {
+  String v = p.getString(schluessel, ziel);
+  if (v.length() < groesse) einstellungenText(ziel, groesse, v.c_str());
+}
+}  // namespace
 
 uint32_t einstellungenFormatCode(const char *f) {
   struct {
@@ -45,6 +70,15 @@ void einstellungenLaden() {
   if (g_einst.helligkeit < 1 || g_einst.helligkeit > 100) g_einst.helligkeit = BL_VORGABE_PROZENT;
   g_einst.emulation = p.getUChar("emu", g_einst.emulation);
   if (g_einst.emulation >= (uint8_t)vt::Emulation::ANZAHL) g_einst.emulation = (uint8_t)vt::Emulation::VT100;
+  ladeText(p, "wlan_ssid", g_einst.wlan_ssid, sizeof(g_einst.wlan_ssid));
+  ladeText(p, "wlan_pw", g_einst.wlan_pw, sizeof(g_einst.wlan_pw));
+  ladeText(p, "ap_pw", g_einst.ap_pw, sizeof(g_einst.ap_pw));
+  if (strlen(g_einst.ap_pw) < 8) g_einst.ap_pw[0] = 0;  // WPA2 braucht 8 -> neu erzeugen
+  ladeText(p, "tn_host", g_einst.telnet_host, sizeof(g_einst.telnet_host));
+  if (g_einst.telnet_host[0] && !einstellungenHostGueltig(g_einst.telnet_host)) g_einst.telnet_host[0] = 0;
+  g_einst.telnet_port = p.getUShort("tn_port", g_einst.telnet_port);
+  if (g_einst.telnet_port == 0) g_einst.telnet_port = TELNET_PORT_VORGABE;
+  g_einst.telnet_auto = p.getBool("tn_auto", g_einst.telnet_auto);
   p.end();
 }
 
@@ -60,5 +94,11 @@ void einstellungenSpeichern() {
   p.putBool("utf8", g_einst.utf8);
   p.putUChar("hell", g_einst.helligkeit);
   p.putUChar("emu", g_einst.emulation);
+  p.putString("wlan_ssid", g_einst.wlan_ssid);
+  p.putString("wlan_pw", g_einst.wlan_pw);
+  p.putString("ap_pw", g_einst.ap_pw);
+  p.putString("tn_host", g_einst.telnet_host);
+  p.putUShort("tn_port", g_einst.telnet_port);
+  p.putBool("tn_auto", g_einst.telnet_auto);
   p.end();
 }

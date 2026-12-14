@@ -4,7 +4,7 @@
 
 #define FW_NAME "ESP-VT100"
 // Bei jeder Aenderung zusammen mit CHANGES.txt hochzaehlen.
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.4.0"
 
 #if defined(BOARD_ESP32S3_JC3248W535C)
 #define BOARD_NAME "Sunton/Guition JC3248W535C (ESP32-S3, 3.5\" 320x480 QSPI, Touch AXS15231B)"
@@ -70,3 +70,21 @@
 #define BL_VORGABE_PROZENT 100
 
 #define TOUCH_POLL_MS 30
+
+// Netz (WLAN, Konfigurationsseite, Telnet)
+// Name im Netz: http://esp-vt100.local/ (mDNS) und DHCP-Hostname
+#define NETZ_HOSTNAME "esp-vt100"
+// Zugangspunkt, wenn kein WLAN eingetragen ist oder die Verbindung nicht
+// zustande kommt: SSID "ESP-VT100-xxxx" (xxxx aus der MAC-Adresse)
+#define NETZ_AP_PRAEFIX "ESP-VT100-"
+// So lange wird auf das eingetragene WLAN gewartet, bevor zusaetzlich der
+// Zugangspunkt aufgeht (das WLAN wird weiter versucht)
+#define NETZ_STA_WARTEN_MS 20000UL
+#define NETZ_WEB_PORT 80
+#define TELNET_PORT_VORGABE 23
+// Verbindungsaufbau (laeuft in eigenem Task, blockiert die Anzeige nicht)
+#define TELNET_TIMEOUT_MS 5000
+// Automatisches Wiederverbinden: erst nach 5 s, dann doppelt so lange bis
+// hoechstens 2 min
+#define TELNET_WIEDER_MIN_MS 5000UL
+#define TELNET_WIEDER_MAX_MS 120000UL

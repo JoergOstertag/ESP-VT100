@@ -5,6 +5,7 @@
 #include "board_info.h"
 #include "config.h"
 #include "einstellungen.h"
+#include "netz.h"
 #include "uart_term.h"
 
 const char *infoUsbZustand() {
@@ -29,7 +30,9 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   snprintf(z, sizeof(z), "Terminal: %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(), g_term.zeilen(),
            (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
   aus(z, ctx);
-  aus("Netz: kein WLAN (diese Firmware benutzt kein WLAN)", ctx);
+  // WLAN, Zugangspunkt (mit Passwort: Display und Konsole hat nur, wer
+  // das Geraet in der Hand hat) und Telnet
+  netzInfo(aus, ctx, true);
   if (const char *usb = infoUsbZustand()) {
     snprintf(z, sizeof(z), "USB: %s", usb);
     aus(z, ctx);
@@ -37,7 +40,12 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   const UartStatistik &u = uartStatistik();
   const vt::Statistik &s = g_term.statistik();
   // Zwei Zeilen, damit beide auf das Display passen (80 Zeichen)
-  snprintf(z, sizeof(z), "UART: empfangen %lu, gesendet %lu Bytes", (unsigned long)u.rx, (unsigned long)u.tx);
+  snprintf(z, sizeof(z), "UART: empfangen %lu, gesendet %lu Bytes%s", (unsigned long)u.rx, (unsigned long)u.tx,
+           telnetVerbunden() ? " (Telnet ist Quelle)" : "");
+  if (u.verworfen) {
+    const size_t l = strlen(z);
+    snprintf(z + l, sizeof(z) - l, ", verworfen %lu", (unsigned long)u.verworfen);
+  }
   aus(z, ctx);
   snprintf(z, sizeof(z), "UART-Fehler: Ueberlauf %lu, Rahmen %lu, Paritaet %lu, Unterbrechung %lu",
            (unsigned long)u.ueberlauf, (unsigned long)u.rahmen, (unsigned long)u.paritaet,

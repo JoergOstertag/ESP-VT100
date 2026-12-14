@@ -260,3 +260,51 @@ Verifikation:
 - Fuzz ueber alle Emulationen inkl. Wechsel (9 Mio. Bytes, ASan + UBSan):
   keine Fehler. clang-tidy auf emulationen.cpp: keine Befunde.
 - NICHT mit PlatformIO gebaut, NICHT am Board -- TODO 4.
+
+
+============================================================
+2026-12-14 20:00
+============================================================
+0.4.0: Telnet ueber WLAN als zweite Quelle, Konfigurationsseite im Browser.
+
+Prompt: "Implementiere die zusätzliche Möglichkeit per tcp eine telnet verbindung zu machen und das im Terminal anzuzeigen. Auf der COnfi Seite soll die IP und der Port einstellbar sein."
+
+Neu:
+- src/telnet.{h,cpp}: Telnet-Protokoll der Client-Seite (RFC 854/855),
+  Arduino-frei: IAC-Verdopplung, CR NUL, Optionsverhandlung nur bei
+  Zustandswechsel (keine Schleifen), ECHO/SGA vom Server, TERMINAL-TYPE
+  (RFC 1091, Typ aus der Emulation), NAWS (RFC 1073, 0xFF verdoppelt),
+  alles andere abgelehnt, ueberlange Unterverhandlungen gekuerzt.
+- src/netz.{h,cpp}: WLAN-Station mit Zugangspunkt als Rueckfallebene
+  (ESP-VT100-xxxx, Zufallspasswort beim ersten Start, nur auf Display und
+  Konsole sichtbar), DHCP-Name und mDNS esp-vt100.local, Konfigurationsseite
+  auf Port 80 (Telnet-Server/IP, Port, automatisch verbinden, Verbinden/
+  Trennen; WLAN-SSID und -Passwort, Passwort wird nie zurueckgegeben, Eingaben
+  geprueft, HTML maskiert, Redirect nach POST), Telnet-Client: Aufbau in
+  eigenem Task (Anzeige blockiert nicht), automatisch wiederverbinden mit
+  5 s .. 2 min, Abbruch erkennen, Meldungen "[Telnet: ...]" im Terminal.
+- Quelle umschaltbar: solange Telnet steht, gehen Terminal-Antworten,
+  "tastatur" und "senden" an den Server; der UART wird geleert und als
+  "verworfen" gezaehlt (uartVerwerfen()). Lokales Echo der Tastatur, wenn der
+  Server nicht echot. Emulations-/Zeilenwechsel wird per NAWS gemeldet.
+- Konsole: telnet [host [port] | verbinden | auto an|aus], trennen, wlan,
+  wlan-ssid, wlan-passwort. info/Info-Seite: Zeilen WLAN, Zugangspunkt,
+  Telnet; UART-Zeile mit "(Telnet ist Quelle)" und "verworfen".
+- NVS-Schluessel wlan_ssid, wlan_pw, ap_pw, tn_host, tn_port, tn_auto
+  (zu lange oder ungueltige Eintraege fallen auf leer/Vorgabe zurueck).
+- Startzeile nennt http://esp-vt100.local/.
+- test/host/telnet_test.cpp: 32 Pruefungen (Nutzdaten, IAC ueber
+  Paketgrenzen, ECHO/SGA, TTYPE, NAWS mit 255, unbekannte Optionen und
+  Unterverhandlungen, Senden mit CR/IAC, Zuruecksetzen); run.sh baut ihn mit.
+- test/host/run.sh ist jetzt im Repository ausfuehrbar (war 100644).
+- CLAUDE.md, platformio.ini, README: WLAN-Abschnitt, Konfigurationsseite,
+  Telnet; "Kein WLAN" ersetzt.
+
+Verifikation:
+- test/host/run.sh: 159 + 32 Pruefungen, 0 Fehler; telnet_test auch mit
+  ASan/UBSan.
+- Alle src/*.cpp erstmals mit dem echten Compiler uebersetzt
+  (xtensa-esp32s3-elf-g++ 8.4.0 esp-2021r2-patch5, Arduino-Kern 2.0.17,
+  Arduino_GFX 1.6.0, -Wall -Wextra, Standard- und P3-Variante): ohne
+  Warnungen. Nur uebersetzt (-c), nicht gelinkt; nicht mit pio gebaut,
+  nicht auf dem Board gelaufen.

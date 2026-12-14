@@ -85,6 +85,24 @@ size_t uartPumpe(vt::Terminal &t, size_t max) {
   return gesamt;
 }
 
+size_t uartVerwerfen(size_t max) {
+  uint8_t buf[256];
+  size_t gesamt = 0;
+  while (gesamt < max) {
+    const int verf = VtUart.available();
+    if (verf <= 0) break;
+    size_t n = (size_t)verf;
+    if (n > sizeof(buf)) n = sizeof(buf);
+    if (n > max - gesamt) n = max - gesamt;
+    n = VtUart.read(buf, n);
+    if (n == 0) break;
+    gesamt += n;
+  }
+  s_stat.rx += gesamt;
+  s_stat.verworfen += gesamt;
+  return gesamt;
+}
+
 void uartSenden(const uint8_t *p, size_t n) {
   VtUart.write(p, n);
   s_stat.tx += n;

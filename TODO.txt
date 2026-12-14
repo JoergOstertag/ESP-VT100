@@ -3,14 +3,15 @@ TODO ESP-VT100
 
 UEBERSICHT
 6. Weitere Emulationen - historisch: als naechstes TeleVideo 925
-7. Webinterface (Bild + Tastatur) - Vorschlag, braucht WLAN-Entscheidung
+7. Webinterface (Bild + Tastatur) - WLAN und Webseite seit 0.4.0 da, Bild/Tastatur offen
+8. Anmeldung fuer die Konfigurationsseite - offen, Entscheidung des Nutzers
 2. Tastatur am Geraet - Bildschirmtastatur oder USB-Host, Entscheidung offen
 3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
-4. 0.3.0 bauen und flashen - nur Host-Test, nicht mit pio gebaut
+4. 0.4.0 bauen und flashen - Host-Test + echter Compiler (-c), nicht gelinkt/geflasht
 5. RS232-Adapter - Schaltplan/Anleitung fertig, nicht aufgebaut
 
 Letzter Security-Scan: 2026-12-14 (0.2.2, Baum + Historie: keine Secrets)
@@ -54,16 +55,33 @@ Hardware: JC3248W535C am Rechner
     - P5 am Siebdruck: "B+" (Steckerzeichnung) oder "BAT+" (README)?
       Die falsche Stelle angleichen.
 
-[ ] 4. 0.3.0 bauen und flashen
+[ ] 4. 0.4.0 bauen und flashen
     0.2.1 bis 0.3.0 sind nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
     mit "pio run -e jc3248w535c" gebaut (in der Cloud-Umgebung gesperrt).
+    0.4.0: alle Quellen mit dem echten Xtensa-Compiler gegen Kern 2.0.17
+    uebersetzt (ohne Warnungen), aber nicht gelinkt -- RAM/Flash-Belegung
+    mit WLAN unbekannt.
     Bauen (ohne Warnungen erwartet), flashen, dann pruefen:
     - "info": Zeilen "UART:" und "UART-Fehler: ... Unterbrechung 0".
     - Info-Seite am Display: Board-Zeile umbrochen, nichts abgeschnitten.
     - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
       Statuszeile bleibt stehen (DECSTBM begrenzt).
     - "format 7E1 " (mit Leerzeichen) wird angenommen.
-    - Startmeldung "Ver: 0.3.0".
+    - Startmeldung "Ver: 0.4.0".
+    - WLAN: ohne Eintrag Zugangspunkt ESP-VT100-xxxx, Passwort auf der
+      Info-Seite; http://192.168.4.1/ zeigt die Konfigurationsseite.
+      "wlan-ssid"/"wlan-passwort": Hausnetz, http://esp-vt100.local/.
+      Falsches Passwort: nach 20 s zusaetzlich Zugangspunkt.
+    - Telnet: auf einem Rechner socat (README) starten, auf der Seite IP und
+      Port eintragen, "Speichern und verbinden": Prompt erscheint, "tastatur"
+      tippt, "stty size" zeigt 24 80, "echo $TERM" zeigt vt100. "zeilen 30"
+      waehrend der Verbindung -> "stty size" 30 80. Gegen einen echten
+      telnetd (Port 23) Anmeldung pruefen. "trennen", Server beenden,
+      Server nicht erreichbar, "telnet auto an" + Neustart.
+    - Waehrend Telnet: Daten am UART -> "info" zaehlt "verworfen", Display
+      bleibt beim Telnet-Bild.
+    - Dauerlast ueber Telnet (z.B. "cat grosse-datei"): Anzeige, Touch und
+      Konsole bleiben bedienbar; Heap bei "info" beobachten.
     - Je Emulation "emulation <name>" und "test" am Display ansehen;
       "info" muss danach 0 nicht unterstuetzte Sequenzen zeigen. Neustart:
       die gewaehlte Emulation bleibt.
@@ -108,7 +126,13 @@ Hardware: JC3248W535C am Rechner
     mit Glyph/Farbe/Attribut) liegt im RAM -- eine Webseite koennte ihn
     zeigen und Tastatureingaben an die Gegenstelle schicken. Braucht WLAN;
     damit greifen die WLAN-, OTA-, Web- und API-Regeln (CLAUDE.md).
-    Offene Entscheidungen: Zugang (eigenes WLAN des Boards oder ins
-    Hausnetz, Zugangsdaten per USB-Konsole ins NVS, nie ins Repository),
-    Schutz der Tastatureingabe (Passwort?), Uebertragung (WebSocket mit
-    geaenderten Zeilen).
+    Seit 0.4.0 entschieden und vorhanden: WLAN-Station + eigener
+    Zugangspunkt, Zugangsdaten im NVS, Webserver auf Port 80 (netz.cpp).
+    Offen: Schutz der Tastatureingabe (siehe 8), Uebertragung (WebSocket
+    mit geaenderten Zeilen).
+
+[ ] 8. Anmeldung fuer die Konfigurationsseite
+    Die Seite (0.4.0) hat keine Anmeldung: jeder im selben Netz kann
+    Telnet-Ziel und WLAN aendern. Moeglich: HTTP-Basic-Auth mit einem im NVS
+    gespeicherten Passwort (z.B. dem Zugangspunkt-Passwort), per Konsole
+    setzbar. Vor dem Webinterface mit Tastatur (7) noetig.

@@ -7,9 +7,11 @@ VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
 80x24 Zeichen dargestellt -- oder, umschaltbar, als eines der aelteren
 Terminals Glass-TTY, DEC VT52, ADM-3A oder Hazeltine 1500. Antworten des Terminals (Geraetekennung,
-Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
-USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
-Zeichnung der Rueckseite mit allen Steckern.
+Cursorposition) gehen auf demselben UART zurueck. Statt des UART kann eine
+**Telnet-Verbindung ueber WLAN** die Quelle sein (Server und Port auf der
+Konfigurationsseite im Browser oder an der Konsole). Bedient wird ueber die
+USB-Konsole und die Konfigurationsseite; per Wischen zeigt das Display eine
+Info-Seite und eine Zeichnung der Rueckseite mit allen Steckern.
 
 ## Verwendete Hardware
 
@@ -126,21 +128,73 @@ emulation vt52          # Emulation waehlen; ohne Wort: Liste (gespeichert)
 reset                   # Terminal zuruecksetzen (wie ESC c)
 test                    # Testbild: Farben, Attribute, Linien, Umlaute
 senden ls -l            # Text + CR an die Gegenstelle senden
-tastatur                # Tastatur an die Gegenstelle, Strg-] beendet
+tastatur                # Tastatur an die Gegenstelle (UART/Telnet), Strg-] beendet
+telnet 192.168.1.5 23   # Telnet-Ziel speichern und verbinden (Port: 23)
+telnet verbinden        # zum gespeicherten Ziel verbinden
+telnet auto an          # beim Start und nach Abbruch selbst verbinden
+trennen                 # Telnet beenden, der UART ist wieder die Quelle
+wlan                    # WLAN-, Zugangspunkt- und Telnet-Zustand
+wlan-ssid MeinNetz      # WLAN eintragen (leer: nur eigener Zugangspunkt)
+wlan-passwort geheim    # WLAN-Passwort (leer: offenes Netz)
 mitlesen an             # empfangene Bytes lesbar auf der Konsole zeigen
 seite                   # Display: naechste Seite (Terminal, Info, Stecker)
 seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
 
-Baudrate, Format, Zeilenzahl, UTF-8, Helligkeit und Emulation liegen im NVS und
-ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
+Baudrate, Format, Zeilenzahl, UTF-8, Helligkeit, Emulation, WLAN- und
+Telnet-Einstellungen liegen im NVS und ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
 Ein ungueltiger gespeicherter Wert (Baudrate ausserhalb 300..2000000,
 Helligkeit 0) faellt beim Start auf die Vorgabe zurueck. Leerzeichen vor
 und nach einem Befehl stoeren nicht.
 
 Mit `tastatur` wird das Board zum vollstaendigen Terminal: die Tastatur des
 Rechners geht an die Gegenstelle, das Display zeigt deren Ausgabe.
+
+## WLAN, Konfigurationsseite und Telnet
+
+**WLAN.** Ist kein Netz eingetragen, oeffnet das Board einen eigenen
+Zugangspunkt `ESP-VT100-xxxx` (xxxx aus der MAC-Adresse). Dessen Passwort
+wird beim ersten Start zufaellig erzeugt, im NVS gespeichert und nur auf der
+Info-Seite des Displays und bei `info`/`wlan` an der USB-Konsole gezeigt
+(nie auf der Webseite). Die Konfigurationsseite ist dann unter
+`http://192.168.4.1/` erreichbar. Mit `wlan-ssid` und `wlan-passwort` (oder
+auf der Seite) traegt man das Hausnetz ein; kommt es nach 20 s nicht
+zustande, geht zusaetzlich der Zugangspunkt auf und das Board versucht das
+Hausnetz weiter. Im Hausnetz heisst das Board `esp-vt100` (DHCP-Name und
+mDNS: `http://esp-vt100.local/`). Zugangsdaten stehen nur im NVS des
+Boards, nie im Quelltext.
+
+**Konfigurationsseite** (Port 80): Zustand von WLAN und Telnet, Telnet-Server
+(IP-Adresse oder Name) und Port, "automatisch verbinden", Knoepfe
+*Speichern und verbinden*, *Nur speichern*, *Trennen*; darunter SSID und
+Passwort des WLANs (das Passwortfeld bleibt leer, leer lassen = unveraendert).
+Die Seite hat keine Anmeldung: wer im selben Netz ist, kann die
+Einstellungen aendern. Nur in vertrauenswuerdigen Netzen betreiben.
+
+**Telnet.** Steht die Verbindung, ist sie die Quelle des Terminals: Daten
+vom Server erscheinen auf dem Display, `tastatur`, `senden` und die
+Antworten des Terminals (Geraetekennung, Cursorposition) gehen an den
+Server; was waehrenddessen am UART ankommt, wird verworfen und bei `info`
+gezaehlt. Nach `trennen` (oder wenn der Server beendet) ist wieder der UART
+die Quelle; Meldungen wie `[Telnet: verbunden mit ...]` stehen im Terminal.
+Protokoll nach RFC 854: das Board meldet den Terminaltyp der Emulation
+(TERMINAL-TYPE, z.B. `VT100`, `VT52`, `ADM3A`, `H1500`, `DUMB` -- der Server
+setzt daraus `TERM`) und die Groesse (NAWS, z.B. 80x24, nach `zeilen`
+sofort neu). Echo und "Suppress Go-Ahead" uebernimmt der Server; echot er
+nicht, zeigt das Terminal die getippten Zeichen selbst an. Andere Optionen
+werden abgelehnt. Der Verbindungsaufbau (Namensaufloesung und TCP, hoechstens
+5 s) laeuft im Hintergrund, die Anzeige steht dabei nicht. Mit
+"automatisch" verbindet das Board nach dem Start und nach einem Abbruch
+selbst neu (Wartezeit 5 s, dann verdoppelt bis 2 min); `trennen` pausiert
+das bis zum naechsten `telnet`. Telnet ist unverschluesselt -- fuer
+Geraete im eigenen Netz (Router, Mailboxen, Konsolenserver, `telnetd`).
+
+Ausprobieren ohne eigenen Server, z.B. auf einem Linux-Rechner:
+`socat TCP-LISTEN:2323,reuseaddr,fork EXEC:"bash -li",pty,stderr,setsid,sigint,sane`
+und am Board `telnet <rechner-ip> 2323`.
+
+## Display
 
 Auf dem Display gibt es drei Seiten: Terminal, Info (Firmware-Stand,
 Board, Einstellungen, USB-Zustand, Zaehler, Pinbelegung) und Stecker
@@ -213,8 +267,8 @@ Auf dem Gegenrechner passt `TERM=vt100` (oder `xterm` fuer Farben) mit
 
 ## Umfang
 
-Die Firmware benutzt kein WLAN; deshalb gibt es weder OTA-Update noch
-Weboberflaeche noch JSON-API. Geflasht wird per USB.
+WLAN dient seit 0.4.0 der Konfigurationsseite und dem Telnet-Client. Ein
+OTA-Update und eine JSON-API gibt es nicht; geflasht wird per USB.
 
 Sie haengt an keiner gemeinsamen Bibliothek aus der Arbeitsumgebung des
 Autors und baut deshalb mit einer normalen PlatformIO-Installation.
@@ -226,7 +280,7 @@ pio run -e jc3248w535c                 # uebersetzen
 pio run -e jc3248w535c -t upload       # per USB flashen (Terminal an P1)
 pio run -e jc3248w535c_p3 -t upload    # Terminal an P3/P4 (RS232-Adapter)
 pio device monitor -b 115200           # Konsole
-test/host/run.sh                       # Host-Tests: Terminalmodell, doc/stecker.svg aktuell
+test/host/run.sh                       # Host-Tests: Terminalmodell, Telnet, doc/stecker.svg aktuell
 test/host/run.sh --svg                 # doc/stecker.svg neu erzeugen
 python3 tools/rs232_zeichnungen.py     # doc/rs232/*.svg neu erzeugen
 ```
@@ -249,6 +303,8 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
 | `src/emulationen.cpp`   | TTY, VT52, ADM-3A, Hazeltine 1500, Arduino-frei    |
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
+| `src/telnet.{h,cpp}`    | Telnet-Protokoll (IAC, Optionen), Arduino-frei     |
+| `src/netz.cpp`          | WLAN, Zugangspunkt, Konfigurationsseite, Telnet    |
 | `src/konsole.cpp`       | USB-Konsole, Testbild, Tastatur-Modus              |
 | `src/touch.cpp`         | Tippen/Wischen (AXS15231B-Touch), BOOT-Taste       |
 | `src/stecker_bild.h`    | Zeichnung der Rueckseite (Display und SVG)         |
