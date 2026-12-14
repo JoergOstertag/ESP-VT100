@@ -311,6 +311,223 @@ static void test_cnl_cpl_rollbereich() {
   PRUEFE(t.cursorZeile() == 4 && t.cursorSpalte() == 4);
 }
 
+// ------------------------------------------------ weitere Emulationen
+
+static void neuEmu(vt::Terminal &t, vt::Emulation e) {
+  neu(t);
+  t.emulation(e);
+}
+
+static void test_emulation_namen() {
+  vt::Emulation e;
+  PRUEFE(vt::emulationAusName("VT52", e) && e == vt::Emulation::VT52);
+  PRUEFE(vt::emulationAusName("hz1500", e) && e == vt::Emulation::HZ1500);
+  PRUEFE(!vt::emulationAusName("vt5", e));
+  PRUEFE(!vt::emulationAusName("vt520", e));
+  // Tabelle in historischer Reihenfolge
+  for (int i = 1; i < (int)vt::Emulation::ANZAHL; ++i) PRUEFE(vt::EMULATIONEN[i - 1].jahr <= vt::EMULATIONEN[i].jahr);
+  vt::Terminal t;
+  neu(t);
+  PRUEFE(t.emulation() == vt::Emulation::VT100);  // Vorgabe
+}
+
+static void test_tty() {
+  vt::Terminal t;
+  neuEmu(t, vt::Emulation::TTY);
+  t.feed("ab\x1b[2Jc\r\nd\te\x08X");  // ESC wird ignoriert, "[2J" erscheint
+  PRUEFE(zeile(t, 0) == "ab[2Jc");
+  PRUEFE(zeile(t, 1) == "d       X");  // Tab auf 8, "e", BS zurueck auf 8
+  t.feed("\x07");
+  PRUEFE(klingeln > 0);
+  // Rollen in der letzten Zeile
+  t.feed("\x1b" "c");  // wird ignoriert (kein Reset), "c" erscheint
+  for (int i = 0; i < 30; ++i) t.feed("\r\n");
+  t.feed("unten");
+  PRUEFE(zeile(t, 23) == "unten");
+  PRUEFE(t.statistik().sequenzen == 0);
+}
+
+static void test_vt52() {
+  vt::Terminal t;
+  neuEmu(t, vt::Emulation::VT52);
+  t.feed("\x1bY%*X");  // Zeile 5 (0x25-0x20), Spalte 10 (0x2A-0x20)
+  PRUEFE(t.zelle(5, 10).glyph == 'X');
+  t.feed("\x1bH\x1b" "A");  // Home, hoch: bleibt (kein Rollen)
+  PRUEFE(t.cursorZeile() == 0 && t.cursorSpalte() == 0);
+  t.feed("\x1bY7 \x1b" "B");  // letzte Zeile (23), runter: bleibt
+  PRUEFE(t.cursorZeile() == 23);
+  t.feed("\x1bH\x1bI");  // oben + ESC I rollt herunter: X wandert nach Zeile 6
+  PRUEFE(t.zelle(6, 10).glyph == 'X');
+  // Kein Umbruch: Zeichen ab Spalte 80 ueberschreiben die letzte
+  t.feed("\x1bY\" ");
+  for (int i = 0; i < 85; ++i) t.feed("a");
+  t.feed("Z");
+  PRUEFE(t.zelle(2, 79).glyph == 'Z' && t.cursorZeile() == 2);
+  PRUEFE(t.zelle(3, 0).glyph == ' ');
+  // Zeile ausserhalb -> Zeile bleibt; Spalte ausserhalb -> rechter Rand
+  t.feed("\x1bY#!\x1bY\x7f\x7f");
+  PRUEFE(t.cursorZeile() == 3 && t.cursorSpalte() == 79);
+  // Loeschen
+  t.feed("\x1bY% \x1bK");
+  PRUEFE(zeile(t, 5) == "");
+  t.feed("\x1bH\x1bJ");
+  PRUEFE(zeile(t, 2) == "" && zeile(t, 6) == "");
+  // Grafik: a = Vollblock, f = Grad; nach ESC G wieder normal
+  t.feed("\x1bH\x1b" "Faf\x1bGa");
+  PRUEFE(t.zelle(0, 0).glyph == 0xDB && t.zelle(0, 1).glyph == 0xF8 && t.zelle(0, 2).glyph == 'a');
+  // Kennung, ESC < ist beim echten VT52 unbekannt
+  antworten.clear();
+  t.feed("\x1bZ");
+  PRUEFE(antworten == "\x1b/K");
+  const uint32_t u = t.statistik().unbekannt;
+  t.feed("\x1b<");
+  PRUEFE(t.statistik().unbekannt == u + 1);
+  // ESC Y wird durch ein neues ESC abgebrochen
+  t.feed("\x1bY\x1bHq");
+  PRUEFE(t.zelle(0, 0).glyph == 'q');
+}
+
+static void test_vt100_vt52_modus() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("\x1b[?2l");  // DECANM aus -> VT52-Modus
+  PRUEFE(t.vt52Modus());
+  t.feed("\x1bY#$V");  // Zeile 3, Spalte 4
+  PRUEFE(t.zelle(3, 4).glyph == 'V');
+  antworten.clear();
+  t.feed("\x1bZ");
+  PRUEFE(antworten == "\x1b/Z");  // VT100 im VT52-Modus
+  t.feed("\x1b<");                 // zurueck nach ANSI
+  PRUEFE(!t.vt52Modus());
+  t.feed("\x1b[1;1HA");
+  PRUEFE(t.zelle(0, 0).glyph == 'A');
+  // RIS beendet den VT52-Modus ebenfalls
+  t.feed("\x1b[?2l\x1b<\x1b[?2l");
+  PRUEFE(t.vt52Modus());
+  t.reset();
+  PRUEFE(!t.vt52Modus());
+}
+
+static void test_adm3a() {
+  vt::Terminal t;
+  neuEmu(t, vt::Emulation::ADM3A);
+  t.feed("\x1b=$(Q");  // Zeile 4, Spalte 8
+  PRUEFE(t.zelle(4, 8).glyph == 'Q');
+  t.feed("\x0b\x0b\x0c\x0cR");  // 2 hoch, 2 rechts (Cursor stand auf Spalte 9)
+  PRUEFE(t.zelle(2, 11).glyph == 'R');
+  t.feed("\x08\x08S");  // BS zweimal: Spalte 10
+  PRUEFE(t.zelle(2, 10).glyph == 'S');
+  t.feed("\x1eH");  // Home
+  PRUEFE(t.zelle(0, 0).glyph == 'H');
+  t.feed("\x0b");  // hoch in Zeile 0: bleibt
+  PRUEFE(t.cursorZeile() == 0);
+  // Umbruch am Zeilenende
+  t.feed("\x1e");
+  for (int i = 0; i < 81; ++i) t.feed("w");
+  PRUEFE(t.zelle(1, 0).glyph == 'w');
+  // ^Z loescht und geht nach Home
+  t.feed("\x1a");
+  PRUEFE(zeile(t, 0) == "" && zeile(t, 4) == "" && t.cursorZeile() == 0 && t.cursorSpalte() == 0);
+  // Adresse ausserhalb wird geklemmt
+  t.feed("\x1b=\x7f\x7f");
+  PRUEFE(t.cursorZeile() == 23 && t.cursorSpalte() == 79);
+  // Unbekannte ESC-Sequenz wird gezaehlt, VT100-Sequenzen wirken nicht
+  t.feed("\x1e\x1b[2J");
+  PRUEFE(t.statistik().unbekannt == 1);
+  PRUEFE(zeile(t, 0) == "2J");
+}
+
+static void test_hazeltine() {
+  vt::Terminal t;
+  neuEmu(t, vt::Emulation::HZ1500);
+  // ~ DC1 Spalte Zeile: Spalte 40 direkt (0x28), Zeile 5 als 5+96
+  t.feed("~\x11\x28\x65" "A");
+  PRUEFE(t.zelle(5, 40).glyph == 'A');
+  // Spalte 3 als Steuerzeichen-Wert, Zeile 2 direkt: Adressbytes sind Daten
+  t.feed("~\x11\x03\x02" "B");
+  PRUEFE(t.zelle(2, 3).glyph == 'B');
+  // Spalte 30 als 30+96 = '~': darf nicht als neue Einleitung gelten
+  t.feed("~\x11~\x61" "C");
+  PRUEFE(t.zelle(1, 30).glyph == 'C');
+  t.feed("~\x12" "D");  // Home
+  PRUEFE(t.zelle(0, 0).glyph == 'D');
+  t.feed("~\x0b~\x0b\x10\x10" "E");  // 2 runter, 2 rechts (von Spalte 1)
+  PRUEFE(t.zelle(2, 3).glyph == 'E');
+  t.feed("~\x0c" "F");  // hoch (Cursor stand nach E auf Spalte 4)
+  PRUEFE(t.zelle(1, 4).glyph == 'F');
+  // Zeile einfuegen/loeschen an Zeile 1. Spalte 0 als 0+96 (0x60) -- so
+  // schickt es auch echte Software, ein Nullbyte wuerde hier den String
+  // beenden.
+  t.feed("~\x11\x60\x01~\x1a");
+  PRUEFE(zeile(t, 1) == "" && t.zelle(2, 4).glyph == 'F' && t.zelle(3, 3).glyph == 'E');
+  t.feed("~\x13");
+  PRUEFE(t.zelle(1, 4).glyph == 'F' && t.zelle(1, 30).glyph == 'C');
+  // Bis Zeilenende ab Spalte 10: F bleibt, C (Spalte 30) geht
+  t.feed("~\x11\x0a\x01~\x0f");
+  PRUEFE(zeile(t, 1) == "    F");
+  // Bis Bildende ab Zeile 2
+  t.feed("~\x11\x60\x02~\x18");
+  PRUEFE(zeile(t, 2) == "" && zeile(t, 5) == "" && zeile(t, 0) == "D" && zeile(t, 1) == "    F");
+  // Halbhell (Hintergrund) und zurueck, ab Zeile 2 Spalte 0
+  t.feed("~\x19h~\x1fn");
+  PRUEFE((t.zelle(2, 0).attr & vt::A_HALB) && !(t.zelle(2, 1).attr & vt::A_HALB));
+  // ESC als Einleitung geht ebenfalls; Bild loeschen
+  t.feed("\x1b\x1c");
+  PRUEFE(zeile(t, 0) == "" && t.cursorZeile() == 0);
+  // Adresse 0/0 als echte Nullbytes (Laengen-Variante von feed)
+  t.feed(reinterpret_cast<const uint8_t *>("~\x11\x00\x00Z"), 5);
+  PRUEFE(t.zelle(0, 0).glyph == 'Z');
+  t.feed("\x1b\x1c");
+  // Unbekanntes wird gezaehlt und druckbar gemerkt
+  t.feed("~q");
+  PRUEFE(t.statistik().unbekannt == 1);
+  PRUEFE(strcmp(t.statistik().letzte_unbekannt, "~ q") == 0);
+  t.feed("~\x05");
+  PRUEFE(strcmp(t.statistik().letzte_unbekannt, "~ ^E") == 0);
+}
+
+static void test_emulation_wechsel_setzt_zurueck() {
+  vt::Terminal t;
+  neu(t);
+  t.feed("Hallo\x1b[1m");
+  t.emulation(vt::Emulation::ADM3A);
+  PRUEFE(zeile(t, 0) == "" && t.cursorZeile() == 0);
+  t.feed("x");
+  PRUEFE(!(t.zelle(0, 0).attr & vt::A_FETT));
+  t.emulation((vt::Emulation)99);  // ungueltig -> VT100
+  PRUEFE(t.emulation() == vt::Emulation::VT100);
+}
+
+// cursorSequenz() und der Parser jeder Emulation passen zusammen: jede
+// Position des groessten Bildes (80x40) wird getroffen; loeschSequenz()
+// leert das Bild.
+static void test_cursor_sequenz_rundweg() {
+  for (int e = 0; e < (int)vt::Emulation::ANZAHL; ++e) {
+    vt::Terminal t;
+    neu(t);
+    t.groesse(80, 40);
+    t.emulation((vt::Emulation)e);
+    char seq[16];
+    if (!vt::cursorSequenz((vt::Emulation)e, 0, 0, seq, sizeof(seq))) {
+      PRUEFE(e == (int)vt::Emulation::TTY);
+      PRUEFE(vt::loeschSequenz((vt::Emulation)e) == nullptr);
+      continue;
+    }
+    bool alle = true;
+    for (int z = 0; z < 40; ++z)
+      for (int sp = 0; sp < 80; ++sp) {
+        vt::cursorSequenz((vt::Emulation)e, z, sp, seq, sizeof(seq));
+        t.feed(seq);
+        alle = alle && t.cursorZeile() == z && t.cursorSpalte() == sp;
+      }
+    PRUEFE(alle);
+    t.feed("x");
+    t.feed(vt::loeschSequenz((vt::Emulation)e));
+    PRUEFE(zeile(t, 39) == "" && t.cursorZeile() == 0 && t.cursorSpalte() == 0);
+    PRUEFE(t.statistik().unbekannt == 0);
+  }
+}
+
 int main() {
   test_text_und_crlf();
   test_cup_und_loeschen();
@@ -331,6 +548,14 @@ int main() {
   test_sgr_doppelpunkt();
   test_unbekannt_druckbar();
   test_cnl_cpl_rollbereich();
+  test_emulation_namen();
+  test_tty();
+  test_vt52();
+  test_vt100_vt52_modus();
+  test_adm3a();
+  test_hazeltine();
+  test_emulation_wechsel_setzt_zurueck();
+  test_cursor_sequenz_rundweg();
   printf("%d Pruefungen, %d Fehler\n", pruefungen, fehler);
   return fehler == 0 ? 0 : 1;
 }

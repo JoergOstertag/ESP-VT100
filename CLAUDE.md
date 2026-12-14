@@ -10,5 +10,8 @@
 - Bewusst eigenstaendig: keine Abhaengigkeit von `~/bin/claude/esp/global`.
 - Kein WLAN: die WLAN-, OTA-, Web- und API-Regeln greifen erst, wenn WLAN
   dazukommt.
-- `src/vt100.{h,cpp}` bleibt Arduino-frei; jede Aenderung dort mit
-  `test/host/run.sh` pruefen (unter Windows in der Cygwin-Shell).
+- `src/vt100.{h,cpp}` und `src/emulationen.cpp` bleiben Arduino-frei; jede
+  Aenderung dort mit `test/host/run.sh` pruefen (unter Windows in der
+  Cygwin-Shell).
+- Emulationen werden in historischer Reihenfolge ergaenzt (Fahrplan in
+  `TODO.txt`); `vt::Emulation`-Werte stehen im NVS, nur hinten anfuegen.

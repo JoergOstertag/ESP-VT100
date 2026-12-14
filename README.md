@@ -5,7 +5,8 @@ VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 16 MB Flash) -- dasselbe Board wie im Projekt `kangoo-display`.
 
 Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
-80x24 Zeichen dargestellt. Antworten des Terminals (Geraetekennung,
+80x24 Zeichen dargestellt -- oder, umschaltbar, als eines der aelteren
+Terminals Glass-TTY, DEC VT52, ADM-3A oder Hazeltine 1500. Antworten des Terminals (Geraetekennung,
 Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
 USB-Konsole; per Wischen zeigt das Display eine Info-Seite und eine
 Zeichnung der Rueckseite mit allen Steckern.
@@ -121,6 +122,7 @@ format 7E1              # Datenformat: 8N1 8N2 8E1 8O1 7N1 7E1 7O1 7E2
 zeilen 40               # Zeilenzahl 10..40 (24 = VT100)
 utf8 aus                # Eingang als Latin-1 statt UTF-8 lesen
 hell 60                 # Helligkeit in Prozent
+emulation vt52          # Emulation waehlen; ohne Wort: Liste (gespeichert)
 reset                   # Terminal zuruecksetzen (wie ESC c)
 test                    # Testbild: Farben, Attribute, Linien, Umlaute
 senden ls -l            # Text + CR an die Gegenstelle senden
@@ -131,7 +133,7 @@ seite stecker           # Display: Rueckseite mit allen Steckern
 neustart                # ESP32 neu starten
 ```
 
-Baudrate, Format, Zeilenzahl, UTF-8 und Helligkeit liegen im NVS und
+Baudrate, Format, Zeilenzahl, UTF-8, Helligkeit und Emulation liegen im NVS und
 ueberstehen einen Neustart. Vorgabe: 115200 8N1, 80x24, UTF-8 an.
 Ein ungueltiger gespeicherter Wert (Baudrate ausserhalb 300..2000000,
 Helligkeit 0) faellt beim Start auf die Vorgabe zurueck. Leerzeichen vor
@@ -147,7 +149,41 @@ die naechste, nach rechts die vorige Seite; die BOOT-Taste schaltet weiter.
 Antippen springt vom Terminal zur Info-Seite und von jeder anderen Seite
 zurueck zum Terminal. Der Empfang laeuft dabei weiter.
 
-## Was das Terminal kann
+## Emulationen
+
+In historischer Reihenfolge; Auswahl mit `emulation <name>` an der
+USB-Konsole, die Wahl wird gespeichert. Alle teilen Bildspeicher,
+Zeichensatz (UTF-8/Latin-1 nach CP437) und Anzeige; jede hat ihren
+eigenen Parser. `test` zeichnet ein Testbild mit den Sequenzen der
+gewaehlten Emulation.
+
+| Name     | Vorbild                       | Jahr | TERM auf der Gegenstelle |
+|----------|-------------------------------|-----:|--------------------------|
+| `tty`    | Glass-TTY (Fernschreiber)     | 1963 | `dumb`                   |
+| `vt52`   | DEC VT52                      | 1975 | `vt52`                   |
+| `adm3a`  | Lear Siegler ADM-3A           | 1976 | `adm3a`                  |
+| `hz1500` | Hazeltine 1500                | 1977 | `h1500`                  |
+| `vt100`  | DEC VT100 + ANSI/xterm (Vorgabe) | 1978 | `vt100` oder `xterm`  |
+
+- **tty:** druckbare Zeichen, CR, LF (rollt unten), BS, HT, BEL; alles
+  andere, auch ESC, wird verschluckt.
+- **vt52:** ESC A/B/C/D (Cursor, ohne Rollen), ESC H, ESC I (rollt oben),
+  ESC J/K, ESC Y z s (+32), ESC F/G Grafikzeichensatz, ESC Z ->
+  `ESC / K`. Kein Zeilenumbruch am rechten Rand (wie das Original).
+  Der VT100 kennt denselben Modus: `CSI ?2l` schaltet hinein, `ESC <`
+  zurueck (Kennung dann `ESC / Z`).
+- **adm3a:** ^H ^J ^K ^L Cursor, ^M, ^^ Home, ^Z Bild loeschen, ^G,
+  ESC = z s (+32); mit Zeilenumbruch.
+- **hz1500:** Einleitung `~` (oder ESC): ~^Q Spalte Zeile (Werte < 32
+  auch +96), ~^R Home, ~^L/~^K hoch/runter, ^P rechts, ^H links, ~^\ Bild
+  loeschen, ~^O/~^X bis Zeilen-/Bildende, ~^Z/~^S Zeile einfuegen/loeschen,
+  ~^Y halbhell, ~^_ normal. Eine Tilde ist deshalb nicht darstellbar.
+  Nicht umgesetzt: Cursorposition lesen (~^E).
+
+Weitere Emulationen (TeleVideo, Wyse, VT220, ANSI-BBS, ...) folgen in
+historischer Reihenfolge, Fahrplan in `TODO.txt`.
+
+## Was das Terminal kann (VT100)
 
 - Steuerzeichen: BEL (gelber Rahmen), BS, HT, LF/VT/FF, CR, SO/SI, CAN/SUB
 - ESC: 7/8 (Cursor sichern), D/E/M (Index), H (Tab setzen), c (Reset),
@@ -209,7 +245,8 @@ AXS15231B-Panels fehlerhaft, Arduino_GFX Issue 803).
 
 | Datei                   | Inhalt                                             |
 |-------------------------|----------------------------------------------------|
-| `src/vt100.{h,cpp}`     | Terminalmodell und Parser, Arduino-frei            |
+| `src/vt100.{h,cpp}`     | Terminalmodell und VT100-Parser, Arduino-frei      |
+| `src/emulationen.cpp`   | TTY, VT52, ADM-3A, Hazeltine 1500, Arduino-frei    |
 | `src/anzeige.cpp`       | Zeichnen in den PSRAM-Framebuffer, Cursor, Klingel |
 | `src/uart_term.cpp`     | UART1 mit 16-KB-Empfangspuffer, Fehlerzaehler      |
 | `src/konsole.cpp`       | USB-Konsole, Testbild, Tastatur-Modus              |

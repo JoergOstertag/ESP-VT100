@@ -21,9 +21,76 @@ void zeileAus(const char *z, void *) {
   Serial.print("\r\n");
 }
 
+// Testbild fuer die aelteren Emulationen: Titel, ein Rahmen, dessen Ecken
+// und Kanten per Cursoradresse der Emulation gesetzt werden, Umlaute und
+// je Emulation ihre Besonderheit. Geht durch denselben Parser wie die
+// Daten vom UART -- prueft also am Geraet auch deren Sequenzen.
+void testbildEinfach(vt::Emulation e) {
+  vt::Terminal &t = g_term;
+  const vt::EmulationInfo &info = vt::EMULATIONEN[(int)e];
+  char b[96];
+  const char *loeschen = vt::loeschSequenz(e);
+  if (loeschen == nullptr) {  // TTY: keine Adresse, nur Zeilen
+    snprintf(b, sizeof(b), "\r\nESP-VT100 Testbild: %s (%u)\r\n", info.titel, (unsigned)info.jahr);
+    t.feed(b);
+    t.feed("Nur druckbare Zeichen, CR, LF, BS, HT und BEL.\r\n");
+    t.feed("Tab:\t|\t|\t|  Ruecktaste: abc\x08\x08XY\r\n");
+    t.feed("UTF-8: \xc3\xa4\xc3\xb6\xc3\xbc \xc3\x84\xc3\x96\xc3\x9c \xc3\x9f\r\n");
+    for (int s = 0; s < 8; ++s) t.feed("1234567890");
+    t.feed("\r\n");
+    return;
+  }
+  auto gehe = [&](int z, int s) {
+    char seq[16];
+    if (vt::cursorSequenz(e, z, s, seq, sizeof(seq))) t.feed(seq);
+  };
+  t.feed(loeschen);
+  snprintf(b, sizeof(b), "ESP-VT100 Testbild: %s (%u), TERM=%s", info.titel, (unsigned)info.jahr, info.term);
+  t.feed(b);
+  // Rahmen Zeile 2..8, Spalte 0..49, Kanten Zeichen fuer Zeichen adressiert
+  const int oben = 2, unten = 8, rechts = 49;
+  for (int s = 0; s <= rechts; ++s) {
+    const char c = (s == 0 || s == rechts) ? '+' : '-';
+    gehe(oben, s);
+    t.feed(c == '+' ? "+" : "-");
+    gehe(unten, s);
+    t.feed(c == '+' ? "+" : "-");
+  }
+  for (int z = oben + 1; z < unten; ++z) {
+    gehe(z, 0);
+    t.feed("|");
+    gehe(z, rechts);
+    t.feed("|");
+  }
+  gehe(oben + 2, 3);
+  t.feed("Rahmen per Cursoradresse gezeichnet");
+  gehe(oben + 3, 3);
+  t.feed("UTF-8: \xc3\xa4\xc3\xb6\xc3\xbc \xc3\x84\xc3\x96\xc3\x9c \xc3\x9f");
+  gehe(oben + 4, 3);
+  switch (e) {
+    case vt::Emulation::VT52:
+      t.feed("Grafik (ESC F): \x1b" "Fafghjk~ lnprs tuvw\x1b" "G");
+      break;
+    case vt::Emulation::HZ1500:
+      t.feed("~\x19halbhell (Hintergrund)~\x1f normal");
+      break;
+    case vt::Emulation::ADM3A:
+      t.feed("Bewegung: ^K hoch ^J runter ^H links ^L rechts");
+      break;
+    default:
+      break;
+  }
+  gehe(unten + 2, 0);
+  for (int s = 0; s < 8; ++s) t.feed("1234567890");
+}
+
 // Testbild: geht durch denselben Parser wie die Daten vom UART.
 void testbild() {
   vt::Terminal &t = g_term;
+  if (t.emulation() != vt::Emulation::VT100) {
+    testbildEinfach(t.emulation());
+    return;
+  }
   t.feed("\x1b[0m\x1b[2J\x1b[H");
   t.feed("\x1b[1mESP-VT100 Testbild\x1b[0m  (" FW_NAME " " FW_VERSION ")\r\n\r\n");
   for (int i = 0; i < 8; ++i) {
@@ -136,6 +203,24 @@ void befehl(char *z) {
       anzeigeHelligkeit(g_einst.helligkeit);
     }
     Serial.printf("Helligkeit: %d %%\r\n", g_einst.helligkeit);
+  } else if (istWort(z, "emulation") || istWort(z, "emu")) {
+    if (*arg) {
+      vt::Emulation e;
+      if (!vt::emulationAusName(arg, e)) {
+        Serial.printf("Emulation \"%s\" unbekannt -- \"emulation\" zeigt alle\r\n", arg);
+        return;
+      }
+      g_einst.emulation = (uint8_t)e;
+      einstellungenSpeichern();
+      g_term.emulation(e);
+      anzeigeAllesNeu(g_term);
+    }
+    // Liste in historischer Reihenfolge, aktive markiert
+    for (int i = 0; i < (int)vt::Emulation::ANZAHL; ++i) {
+      const vt::EmulationInfo &x = vt::EMULATIONEN[i];
+      Serial.printf("  %c %-7s %4u  %-36s TERM=%s\r\n", i == (int)g_term.emulation() ? '*' : ' ', x.name,
+                    (unsigned)x.jahr, x.titel, x.term);
+    }
   } else if (istWort(z, "reset")) {
     g_term.reset();
     anzeigeAllesNeu(g_term);
@@ -189,6 +274,7 @@ void konsoleHilfe() {
   hilfeZeile("zeilen 40", "Zeilenzahl 10..40 (24 = VT100, 13 px hoch)");
   hilfeZeile("utf8 aus", "Eingang als Latin-1 statt UTF-8 lesen");
   hilfeZeile("hell 60", "Helligkeit der Beleuchtung in Prozent");
+  hilfeZeile("emulation vt52", "Emulation waehlen (ohne Wort: Liste, gespeichert)");
   hilfeZeile("reset", "Terminal zuruecksetzen (wie ESC c)");
   hilfeZeile("test", "Testbild: Farben, Attribute, Linien, Umlaute");
   hilfeZeile("senden ls -l", "Text + CR an die Terminal-Schnittstelle senden");

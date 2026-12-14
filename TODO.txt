@@ -2,13 +2,15 @@ TODO ESP-VT100
 ==============
 
 UEBERSICHT
+6. Weitere Emulationen - historisch: als naechstes TeleVideo 925
+7. Webinterface (Bild + Tastatur) - Vorschlag, braucht WLAN-Entscheidung
 2. Tastatur am Geraet - Bildschirmtastatur oder USB-Host, Entscheidung offen
 3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner):
 1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
-4. 0.2.3 bauen und flashen - nur Host-Test, nicht mit pio gebaut
+4. 0.3.0 bauen und flashen - nur Host-Test, nicht mit pio gebaut
 5. RS232-Adapter - Schaltplan/Anleitung fertig, nicht aufgebaut
 
 Letzter Security-Scan: 2026-12-14 (0.2.2, Baum + Historie: keine Secrets)
@@ -52,8 +54,8 @@ Hardware: JC3248W535C am Rechner
     - P5 am Siebdruck: "B+" (Steckerzeichnung) oder "BAT+" (README)?
       Die falsche Stelle angleichen.
 
-[ ] 4. 0.2.3 bauen und flashen
-    0.2.1 bis 0.2.3 sind nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
+[ ] 4. 0.3.0 bauen und flashen
+    0.2.1 bis 0.3.0 sind nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
     mit "pio run -e jc3248w535c" gebaut (in der Cloud-Umgebung gesperrt).
     Bauen (ohne Warnungen erwartet), flashen, dann pruefen:
     - "info": Zeilen "UART:" und "UART-Fehler: ... Unterbrechung 0".
@@ -61,7 +63,12 @@ Hardware: JC3248W535C am Rechner
     - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
       Statuszeile bleibt stehen (DECSTBM begrenzt).
     - "format 7E1 " (mit Leerzeichen) wird angenommen.
-    - Startmeldung "Ver: 0.2.3".
+    - Startmeldung "Ver: 0.3.0".
+    - Je Emulation "emulation <name>" und "test" am Display ansehen;
+      "info" muss danach 0 nicht unterstuetzte Sequenzen zeigen. Neustart:
+      die gewaehlte Emulation bleibt.
+    - Gegenstelle mit TERM=vt52 / adm3a / h1500: z.B. "vi" oder "less"
+      laufen lassen und das Bild beurteilen.
     - Auch "pio run -e jc3248w535c_p3" bauen: Startmeldung muss
       "RX GPIO17, TX GPIO18" zeigen, Steckerseite "Terminal: RX IO17 TX IO18".
 
@@ -75,3 +82,33 @@ Hardware: JC3248W535C am Rechner
     - Inbetriebnahme nach doc/rs232/README.md: Ladungspumpe messen,
       Schleifentest X1-2/X1-3, dann PC mit 1:1-Kabel.
     - Messwerte (V+, V-, Ruhepegel X1-2) in die Anleitung uebernehmen.
+
+[ ] 6. Weitere Emulationen in historischer Reihenfolge
+    Fertig (0.3.0): Glass-TTY (1963), VT52 (1975, auch als VT52-Modus des
+    VT100), ADM-3A (1976), Hazeltine 1500 (1977), VT100 (1978).
+    Fahrplan (Jahr des Vorbilds, TERM):
+    a) TeleVideo 912/920/925/950 (1979-81, tvi925/tvi950): ESC = z s,
+       ESC T/Y/*, ESC E/R/Q/W, ^K ^V ^L ^H ^^; Attribute ESC G n belegen
+       beim Original eine Zelle ("magic cookie") -- klaeren, ob nachbilden.
+    b) DEC VT102 (1980): im VT100-Parser schon fast vollstaendig (IL/DL,
+       ICH/DCH); fehlt nur Drucker-Steuerung -> nur Kennung (DA) pruefen.
+    c) Wyse WY-50 (1983, wy50): aehnlich TeleVideo, eigene Attribute.
+    d) DEC VT220 (1983, vt220): 8-Bit-Steuerzeichen (CSI = 0x9B), G2/G3,
+       DEC-Zusatzzeichensatz, DECSCA, Kennung 62.
+    e) ANSI.SYS / ANSI-BBS (1983, ansi / pcansi): CP437 direkt statt
+       UTF-8, ESC[2J setzt Home, Blinken als helle Hintergrundfarbe.
+    f) danach: Wyse WY-60 (1986), IBM 3151 (1987), VT320 (1987),
+       Linux-Konsole (1991, linux).
+    Je Emulation: Parser in src/emulationen.cpp (oder Erweiterung des
+    VT100-Parsers), Host-Tests, cursorSequenz()/loeschSequenz(), Testbild,
+    README-Tabelle.
+
+[ ] 7. Webinterface: Terminalbild im Browser, Tastatur dort
+    Idee des Nutzers (2026-12-14): Der Bildspeicher (vt::Terminal, Zellen
+    mit Glyph/Farbe/Attribut) liegt im RAM -- eine Webseite koennte ihn
+    zeigen und Tastatureingaben an die Gegenstelle schicken. Braucht WLAN;
+    damit greifen die WLAN-, OTA-, Web- und API-Regeln (CLAUDE.md).
+    Offene Entscheidungen: Zugang (eigenes WLAN des Boards oder ins
+    Hausnetz, Zugangsdaten per USB-Konsole ins NVS, nie ins Repository),
+    Schutz der Tastatureingabe (Passwort?), Uebertragung (WebSocket mit
+    geaenderten Zeilen).

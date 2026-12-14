@@ -22,8 +22,12 @@ void infoZeilen(InfoAusgabe aus, void *ctx, bool kurz) {
   aus(z, ctx);
   snprintf(z, sizeof(z), "Board: %s", BOARD_NAME);
   aus(z, ctx);
-  snprintf(z, sizeof(z), "Terminal: VT100, %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(),
-           g_term.zeilen(), (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
+  const vt::EmulationInfo &emu = vt::EMULATIONEN[(int)g_term.emulation()];
+  snprintf(z, sizeof(z), "Emulation: %s (%u)%s, Gegenstelle TERM=%s", emu.titel, (unsigned)emu.jahr,
+           g_term.vt52Modus() ? " im VT52-Modus" : "", emu.term);
+  aus(z, ctx);
+  snprintf(z, sizeof(z), "Terminal: %dx%d, UART %lu Baud %s, UTF-8 %s", g_term.spalten(), g_term.zeilen(),
+           (unsigned long)g_einst.baud, g_einst.format, g_einst.utf8 ? "an" : "aus");
   aus(z, ctx);
   aus("Netz: kein WLAN (diese Firmware benutzt kein WLAN)", ctx);
   if (const char *usb = infoUsbZustand()) {

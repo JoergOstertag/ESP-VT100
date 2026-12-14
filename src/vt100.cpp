@@ -123,10 +123,22 @@ void Terminal::reset() {
   letztes_glyph_ = ' ';
   zustand_ = Zustand::GRUND;
   utf8_rest_ = 0;
+  // Einfache Emulationen: Parser auf Anfang. Der VT52 bricht am rechten
+  // Rand nicht um (Zeichen ueberschreiben die letzte Spalte).
+  ez_ = EZ::GRUND;
+  vt52_modus_ = false;
+  vt52_grafik_ = false;
+  if (emu_ == Emulation::VT52) autowrap_ = false;
   tabsVorgabe();
   speichern();
   gesp_haupt_ = gesp_;
   allesGeaendert();
+}
+
+void Terminal::emulation(Emulation e) {
+  if ((int)e >= (int)Emulation::ANZAHL) e = Emulation::VT100;
+  emu_ = e;
+  reset();
 }
 
 void Terminal::tabsVorgabe() {
@@ -171,6 +183,11 @@ uint8_t Terminal::uebersetzen(uint32_t cp) const {
 
 void Terminal::feed(uint8_t b) {
   stat_.bytes++;
+  // Aeltere Emulationen und der VT52-Modus des VT100 haben eigene Parser
+  if (emu_ != Emulation::VT100 || vt52_modus_) {
+    feedEinfach(b);
+    return;
+  }
 
   // CAN/SUB brechen jede Sequenz ab, ESC beginnt immer eine neue (ausser in
   // einem String, dort kann ESC \ das Ende sein).
@@ -285,6 +302,13 @@ void Terminal::feed(uint8_t b) {
   }
 
   // GRUND: druckbares Zeichen
+  textByte(b);
+}
+
+// Druckbares Byte (>= 0x20, nicht DEL) im Grundzustand eines Parsers:
+// ASCII ueber den aktiven Zeichensatz, sonst UTF-8 oder Latin-1 nach CP437.
+// Gemeinsam fuer VT100 und die einfachen Emulationen (emulationen.cpp).
+void Terminal::textByte(uint8_t b) {
   if (b < 0x80) {
     utf8_rest_ = 0;
     zeichen(uebersetzen(b));
@@ -818,8 +842,15 @@ void Terminal::csiEnde(uint8_t b) {
 void Terminal::modus(bool setzen) {
   for (int i = 0; i < (nparams_ > 0 ? nparams_ : 1); ++i) {
     switch (params_[i]) {
+      case 2:  // DECANM: "l" schaltet in den VT52-Modus (zurueck mit ESC <)
+        if (!setzen) {
+          vt52_modus_ = true;
+          vt52_grafik_ = false;
+          ez_ = EZ::GRUND;
+          return;  // weitere Parameter waeren schon VT52 -- wie das Original
+        }
+        break;
       case 1:   // DECCKM: Cursortasten -- die sendet die Gegenseite
-      case 2:   // DECANM
       case 4:   // DECSCLM (weiches Rollen)
       case 8:   // DECARM
       case 12:  // Blinken des Cursors

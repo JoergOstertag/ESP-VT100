@@ -35,6 +35,7 @@ void setup() {
 
   einstellungenLaden();
   g_term.groesse(VT_SPALTEN, g_einst.zeilen);
+  g_term.emulation((vt::Emulation)g_einst.emulation);
   g_term.utf8(g_einst.utf8);
   g_term.antwortRueckruf(antwort, nullptr);
   g_term.klingelRueckruf(klingel, nullptr);
@@ -43,10 +44,14 @@ void setup() {
   touchInit();
   uartStart();
 
-  char kopf[160];
+  // Startzeilen auf dem Display. Fett nur beim VT100: die aelteren
+  // Emulationen kennen "ESC [ 1 m" nicht und zeigten es als Text.
+  const bool vt100 = g_term.emulation() == vt::Emulation::VT100;
+  char kopf[200];
   snprintf(kopf, sizeof(kopf),
-           "\x1b[1m" FW_NAME " " FW_VERSION "\x1b[0m  UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
+           "%s" FW_NAME " " FW_VERSION "%s  %s, UART %lu %s (RX GPIO%d, TX GPIO%d)  %dx%d\r\n"
            "Wischen: Info- und Steckerseite. Bedienung ueber USB-Konsole (\"help\").\r\n\r\n",
+           vt100 ? "\x1b[1m" : "", vt100 ? "\x1b[0m" : "", vt::EMULATIONEN[(int)g_term.emulation()].name,
            (unsigned long)g_einst.baud, g_einst.format, VT_UART_RX_PIN, VT_UART_TX_PIN, g_term.spalten(),
            g_term.zeilen());
   g_term.feed(kopf);

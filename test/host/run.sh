@@ -5,7 +5,7 @@
 #   test/host/run.sh --svg    # doc/stecker.svg aus src/stecker_bild.h neu schreiben
 #
 #--man--
-# Uebersetzt src/vt100.cpp mit test/host/vt100_test.cpp in ein frisches
+# Uebersetzt src/vt100.cpp und src/emulationen.cpp mit test/host/vt100_test.cpp in ein frisches
 # Temp-Verzeichnis (wird danach geloescht) und startet den Test.
 # Erzeugt ausserdem die Steckerzeichnung aus src/stecker_bild.h (dieselbe
 # Tabelle, die die Firmware zeichnet) und vergleicht sie mit
@@ -56,7 +56,7 @@ g++ -std=c++17 -Wall -Wextra -DBOARD_ESP32S3_JC3248W535C -DVT_UART_RX_PIN=17 -DV
 "$tmp/stecker_p3" --pruefen
 
 g++ -std=c++17 -Wall -Wextra -O1 -o "$tmp/vt100_test" \
-    "$hier/vt100_test.cpp" "$wurzel/src/vt100.cpp"
+    "$hier/vt100_test.cpp" "$wurzel/src/vt100.cpp" "$wurzel/src/emulationen.cpp"
 "$tmp/vt100_test"
 
 # Zeichnungen des RS232-Adapters (doc/rs232/*.svg) muessen zum Generator

@@ -9,6 +9,7 @@ struct Einstellungen {
   uint8_t zeilen;  // 10..40
   bool utf8;
   uint8_t helligkeit;  // Prozent
+  uint8_t emulation;   // vt::Emulation als Zahl (Vorgabe VT100)
 };
 
 extern Einstellungen g_einst;

@@ -224,3 +224,39 @@ Verifikation:
 - Zeichnungen in Chromium gerendert und angesehen.
 - NICHT gebaut (PlatformIO-Registry hier gesperrt), Adapter NICHT
   aufgebaut -- TODO 4 und 5.
+
+============================================================
+2026-12-14 11:51
+============================================================
+0.3.0: weitere Terminal-Emulationen, in historischer Reihenfolge begonnen.
+
+Prompt: "Bitte auch alle anderen gängigen Terminal Emulationen dazu implementieren. Anfangen in historischer Reihenfolge."
+
+Neu:
+- vt::Emulation mit Glass-TTY (1963), DEC VT52 (1975), Lear Siegler
+  ADM-3A (1976), Hazeltine 1500 (1977) und VT100 (1978, Vorgabe). Alle
+  nutzen Bildspeicher, Zeichensatz und Anzeige des VT100; jede hat einen
+  eigenen kleinen Parser in src/emulationen.cpp (Arduino-frei).
+- VT100: VT52-Modus (DECANM, "CSI ?2l", zurueck mit "ESC <", Kennung
+  "ESC / Z").
+- vt::cursorSequenz()/loeschSequenz(): Sequenzen je Emulation, genutzt
+  vom Testbild und vom Host-Test.
+- Konsole: "emulation [name]" (Liste mit Jahr und TERM, Auswahl wird im
+  NVS gespeichert; ungueltiger NVS-Wert -> VT100). "test" zeichnet je
+  Emulation ein eigenes Testbild mit deren Sequenzen.
+- Startzeilen ohne VT100-Escapes, wenn eine aeltere Emulation aktiv ist;
+  "info" zeigt Emulation, Jahr und passenden TERM-Wert.
+- TODO 6: Fahrplan der weiteren Emulationen (TeleVideo, VT102, Wyse 50,
+  VT220, ANSI-BBS, ...). TODO 7: Vorschlag Webinterface (Nutzer-Idee,
+  braucht WLAN-Entscheidung).
+
+Verifikation:
+- test/host/run.sh: 159 Pruefungen, 0 Fehler (77 neue): je Emulation
+  Bewegung, Adressierung, Grenzen, Loeschen, Rollen, Attribute,
+  Unbekanntes; Rundweg cursorSequenz -> Parser fuer jede Position eines
+  80x40-Bildes in jeder Emulation.
+- Konsole auf dem Rechner simuliert (Arduino-Attrappen): "emulation" und
+  "test" fuer jede Emulation, Bild ohne unbekannte Sequenzen.
+- Fuzz ueber alle Emulationen inkl. Wechsel (9 Mio. Bytes, ASan + UBSan):
+  keine Fehler. clang-tidy auf emulationen.cpp: keine Befunde.
+- NICHT mit PlatformIO gebaut, NICHT am Board -- TODO 4.

@@ -3,6 +3,10 @@
 // Projekt liefert nur die Bytes (feed) und einen Rueckruf fuer die Antworten,
 // die das Terminal an die Gegenstelle schickt (DA, DSR/CPR).
 //
+// Neben VT100 gibt es aeltere Emulationen (emulationen.cpp), die denselben
+// Bildspeicher und dieselben Bildoperationen benutzen, aber einen eigenen,
+// einfachen Parser haben -- umschaltbar mit emulation().
+//
 // Gespeichert wird je Zelle ein Glyph im Zeichensatz CP437 (der eingebaute
 // 5x7-Font von Arduino_GFX ist CP437) -- UTF-8, Latin-1 und der
 // DEC-Grafikzeichensatz werden beim Empfang dorthin uebersetzt.
@@ -35,6 +39,34 @@ struct Zelle {
   uint8_t attr;   // A_*
 };
 
+// Emulationen in historischer Reihenfolge (Jahr der Markteinfuehrung des
+// Vorbilds). Die Zahlenwerte stehen im NVS: nur hinten anfuegen.
+enum class Emulation : uint8_t {
+  TTY,     // Glass-TTY / "dumb": nur druckbare Zeichen und CR LF BS HT BEL
+  VT52,    // DEC VT52 (1975)
+  ADM3A,   // Lear Siegler ADM-3A (1976)
+  HZ1500,  // Hazeltine 1500 (ca. 1977), Einleitungszeichen '~'
+  VT100,   // DEC VT100 (1978) mit ANSI-/xterm-Erweiterungen, Vorgabe
+  ANZAHL
+};
+
+struct EmulationInfo {
+  const char *name;   // Kurzname fuer Konsole/NVS, z.B. "vt52"
+  const char *titel;  // Anzeige, z.B. "DEC VT52"
+  uint16_t jahr;      // Markteinfuehrung des Vorbilds
+  const char *term;   // passender TERM-Wert auf der Gegenstelle
+};
+// Tabelle in der Reihenfolge von Emulation (Index = Zahlenwert)
+extern const EmulationInfo EMULATIONEN[(int)Emulation::ANZAHL];
+// Kurzname -> Emulation; false, wenn unbekannt (Gross/klein egal)
+bool emulationAusName(const char *name, Emulation &e);
+// Sequenz, die in Emulation e den Cursor auf (zeile, spalte) setzt
+// (0-basiert), als C-String in buf. false, wenn e keine Cursoradresse
+// kennt (TTY). Fuer das Testbild und den Host-Test.
+bool cursorSequenz(Emulation e, int zeile, int spalte, char *buf, size_t n);
+// Sequenz "Bild loeschen und Cursor nach Home"; nullptr bei TTY.
+const char *loeschSequenz(Emulation e);
+
 // Rueckruf fuer Antworten an die Gegenstelle (z.B. "\x1b[?1;2c").
 typedef void (*AntwortFn)(const char *daten, size_t laenge, void *ctx);
 // Rueckruf fuer BEL (0x07).
@@ -66,6 +98,12 @@ class Terminal {
   // RIS: alles auf Anfang (Modi, Raender, Tabs, Zeichensaetze, Inhalt).
   void reset();
 
+  // Emulation waehlen (setzt das Terminal zurueck)
+  void emulation(Emulation e);
+  Emulation emulation() const { return emu_; }
+  // VT100 im VT52-Modus (DECANM aus, "CSI ?2l"; zurueck mit "ESC <")
+  bool vt52Modus() const { return vt52_modus_; }
+
   void feed(uint8_t b);
   void feed(const uint8_t *p, size_t n) { for (size_t i = 0; i < n; ++i) feed(p[i]); }
   void feed(const char *s) { while (*s) feed((uint8_t)*s++); }
@@ -91,6 +129,8 @@ class Terminal {
 
  private:
   enum class Zustand : uint8_t { GRUND, ESC, ESC_ZWISCHEN, CSI, CSI_IGNORE, STRING, STRING_ESC };
+  // Zustand der einfachen Parser (emulationen.cpp)
+  enum class EZ : uint8_t { GRUND, ESC, ADR_ERST, ADR_ZWEIT };
 
   struct Gespeichert {
     int z, s;
@@ -105,6 +145,19 @@ class Terminal {
   Zelle &at(int z, int s) { return bild()[z * MAX_SPALTEN + s]; }
 
   void zeichen(uint8_t glyph);
+  // Druckbares Byte im Grundzustand: UTF-8/Latin-1 dekodieren, abbilden
+  void textByte(uint8_t b);
+
+  // Einfache Emulationen (emulationen.cpp)
+  void feedEinfach(uint8_t b);
+  void feedTty(uint8_t b);
+  void feedVt52(uint8_t b);
+  void feedAdm3a(uint8_t b);
+  void feedHz1500(uint8_t b);
+  void einfachUnbekannt(const char *praefix, uint8_t b);
+  void cursorRechts();      // ein Schritt, bleibt am rechten Rand
+  void cursorLinks();       // ein Schritt, bleibt am linken Rand
+  void bildLoeschenHome();  // ganzer Bildschirm leer, Cursor oben links
   void steuerzeichen(uint8_t b);
   void escEnde(uint8_t b);
   void csiEnde(uint8_t b);
@@ -156,6 +209,14 @@ class Terminal {
   uint8_t g0_ = 'B', g1_ = 'B';
   bool gl_g1_ = false;  // SO aktiv
   uint8_t letztes_glyph_ = ' ';
+
+  // Emulation und Zustand der einfachen Parser
+  Emulation emu_ = Emulation::VT100;
+  bool vt52_modus_ = false;   // VT100 mit DECANM aus
+  bool vt52_grafik_ = false;  // VT52: ESC F (Grafikzeichensatz) aktiv
+  EZ ez_ = EZ::GRUND;
+  uint8_t ez_lead_ = 0;       // Einleitungszeichen der laufenden Sequenz
+  int adr_erst_ = 0;          // erster Wert einer Cursoradresse
 
   Gespeichert gesp_{};
   Gespeichert gesp_haupt_{};  // fuer Modus 1049
