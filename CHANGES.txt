@@ -314,3 +314,17 @@ Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis
 Verifikation: test/host/run.sh unter Cygwin 164 Pruefungen, 0 Fehler
 (neu: test_verlauf, test_blaettern_tasten). pio run -e jc3248w535c
 erfolgreich, keine Warnungen aus src/. Nicht am Board geprueft (verliehen).
+============================================================
+2026-12-14 16:59
+============================================================
+TODO Punkt 1: Foto des Displays (Firmware 0.1.0) als Teilbeleg eingetragen.
+
+Prompt: (Foto des Displays mit ESP-VT100 0.1.0), dann "Evtl. Alt"
+
+Das Foto zeigt: Querlage richtig, 80 Spalten passen in 480 px, Schrift
+bei 13 px Zeilenhoehe lesbar, Cursor sichtbar. Firmware 0.1.0, laut
+Nutzer vermutlich ein aelteres Foto; die Textdarstellung (Font, Zellen
+6x13, Drehung) ist seitdem unveraendert, der Befund gilt also weiter.
+Hintergrund wirkt blaeulich - vermutlich Hintergrundlicht, die Firmware
+fuellt mit RGB 0,0,0; am Geraet nachsehen. Offen bleiben "test"
+(Farben, Rahmen, Umlaute), Touch und UART.

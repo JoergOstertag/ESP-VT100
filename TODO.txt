@@ -6,7 +6,7 @@ UEBERSICHT
 
 PRUEFLISTE - UEBERSICHT
 Hardware (JC3248W535C am Rechner) - Board verliehen, fruehestens Ende Januar 2027 zurueck:
-1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
+1. Erster Lauf am Board - Lage/Schrift per Foto ok; offen: "test", Touch, UART 44/43
 2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
 4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA-Upload
 5. Einstellungsseite (0.5.0) - am Display ansehen/antippen, XON/XOFF mit Gegenstelle
@@ -29,9 +29,14 @@ dieser Gruppe warten darauf.
 [ ] 1. Erster Lauf am Board
     Am 2026-12-13 auf das Kangoo-Display-2 (COM11 an joergo) geflasht:
     Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,
-    Konsole und "senden" laufen (siehe CHANGES). Noch offen:
+    Konsole und "senden" laufen (siehe CHANGES). Foto vom Nutzer
+    (gezeigt 2026-12-14, Firmware 0.1.0, Nutzer: "Evtl. Alt"): Querlage
+    richtig, 80 Spalten passen,
+    Schrift bei 13 px Zeilenhoehe lesbar, Cursor sichtbar; Hintergrund
+    wirkt auf dem Foto blaeulich (vermutlich Hintergrundlicht, am Geraet
+    ansehen). Noch offen:
     - Befehl "test" AM DISPLAY ansehen: Farben, Unterstreichung, Rahmen
-      ohne Luecken, Umlaute, Lage/Drehung des Bildes.
+      ohne Luecken, Umlaute (Lage/Drehung: per Foto bestaetigt).
     - UART: GPIO43 mit GPIO44 brücken, "senden hallo" muss auf dem Display
       erscheinen; dann an P1 (Siebdruck GND/RX/TX/+5V) nachmessen, ob dort
       wirklich GPIO44/43 liegen (GPIO-Nummern nur aus Community-Angaben).
