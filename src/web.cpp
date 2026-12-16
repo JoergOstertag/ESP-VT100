@@ -135,7 +135,7 @@ void infoZeileHtml(const char *zeile, void *ctx) {
 void handleRoot() {
   if (!zugang()) return;
   dnsReverseRefreshIfNeeded();
-  String s = kopf("ESP-VT100");
+  String s = kopf("ESP-Terminal");
   s += F("<p>VT100-Terminal: zeigt, was am UART-Stecker (P1) ankommt, und schickt Tastatureingaben "
          "(BLE-Tastatur, USB-Konsole oder diese Seite) zurueck.</p><h2>Geraet</h2><table>");
   s += "<tr><td>Netz</td><td>" + esc(netSsid()) + (netIstHotspot() ? " (eigener Hotspot)" : "") + "</td></tr>";
@@ -535,7 +535,7 @@ void webBegin() {
   aktion(API_AKTIONEN[4], "wps", "WPS starten", EmbApiTyp::KNOPF, tuWps);
   aktion(API_AKTIONEN[5], "neustart", "Neu starten", EmbApiTyp::KNOPF, tuNeustart);
   s_api.geraet = GERAETE_NAME;
-  s_api.name = "ESP-VT100";
+  s_api.name = "ESP-Terminal";
   s_api.version = FW_VERSION;
   s_api.bauDatum = __DATE__;
   s_api.board = BOARD_NAME;

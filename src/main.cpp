@@ -1,4 +1,4 @@
-// ESP-VT100: VT100-Terminal auf dem JC3248W535C. Was am UART-Stecker
+// ESP-Terminal: VT100-Terminal auf dem JC3248W535C. Was am UART-Stecker
 // ankommt, wird dargestellt; Antworten des Terminals (DA, Cursorposition)
 // gehen auf demselben UART zurueck. Bedienung ueber USB-Konsole,
 // BLE-Tastatur und Weboberflaeche (WLAN, OTA).

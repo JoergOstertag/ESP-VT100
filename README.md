@@ -1,4 +1,4 @@
-# ESP-VT100
+# ESP-Terminal
 
 VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 320x480, QSPI-Controller AXS15231B mit kapazitivem Touch, 8 MB PSRAM,
@@ -7,7 +7,7 @@ VT100-Terminal auf dem **Sunton/Guition JC3248W535C** (ESP32-S3, 3,5" IPS
 Was am UART-Anschluss des Boards ankommt, wird als VT100/ANSI-Terminal mit
 80x24 Zeichen dargestellt. Antworten des Terminals (Geraetekennung,
 Cursorposition) gehen auf demselben UART zurueck. Bedient wird ueber die
-USB-Konsole oder die Weboberflaeche (`http://esp-vt100.local`); per
+USB-Konsole oder die Weboberflaeche (`http://esp-terminal.local`); per
 Wischen zeigt das Display eine Info-Seite, einen QR-Code zum WLAN und eine
 Zeichnung der Rueckseite mit allen Steckern. Eingeben laesst sich ueber
 eine Bluetooth-LE-Tastatur, die Tastatur des USB-Rechners oder ein
@@ -275,7 +275,7 @@ WLAN-Zugangsdaten stehen nicht in der Firmware. Es gibt drei Wege ins Netz:
 
 - USB-Konsole: `wifi` sucht Netze, zeigt sie nummeriert und fragt Netz und
   Passwort ab (das Passwort erscheint als `*`).
-- Eigener Hotspot `esp-vt100-XXXX` mit Captive Portal: ohne Zugangsdaten
+- Eigener Hotspot `esp-terminal-XXXX` mit Captive Portal: ohne Zugangsdaten
   sofort, sonst nach einer Minute ohne Verbindung. Das Handy zeigt die
   Einrichtungsseite `/wifi` von selbst.
 - WPS: `wifi`, Punkt 2, oder der Knopf auf `/wifi`, dann die WPS-Taste am
@@ -299,7 +299,7 @@ nichts eingerichtet ist, sonst Benutzer `admin` und das Web-Passwort):
 | `/api/v1/state`   | JSON: Werte, Aktionen, Pinbelegung                     |
 | `/api/v1/do`      | POST: senden, reset, koppeln, hotspot, wps, neustart   |
 
-OTA: `pio.sh run -e jc3248w535c_ota -t upload` an `esp-vt100.local`,
+OTA: `pio.sh run -e jc3248w535c_ota -t upload` an `esp-terminal.local`,
 Port 3232, mit Passwort. Der erste Flash geht immer per USB; erst die
 Firmware ab 0.4.0 bringt WLAN und OTA mit.
 
@@ -312,7 +312,7 @@ Die Firmware baut nur mit der gemeinsamen Bibliothek
 `~/bin/claude/esp/global` (WLAN, OTA, Web, API, Konsole) und deren
 Build-Skripten. `emb_inject_secrets.py` setzt beim Bauen das OTA-, Web- und
 API-Passwort aus `~/bin/claude/config/esp-flash/` ein (in
-`.pio/build/*/esp_vt100_secrets.h`, nie im Repository); fehlt eines, ist
+`.pio/build/*/esp_terminal_secrets.h`, nie im Repository); fehlt eines, ist
 der jeweilige Weg gesperrt.
 
 ```

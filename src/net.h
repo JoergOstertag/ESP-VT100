@@ -14,7 +14,7 @@
 class EmbWifiKnown;
 
 #ifndef GERAETE_NAME
-#define GERAETE_NAME "esp-vt100"  // mDNS-Name und Hotspot-Praefix
+#define GERAETE_NAME "esp-terminal"  // mDNS-Name und Hotspot-Praefix
 #endif
 
 void netBegin();  // gespeicherte Daten laden, Aufbau im Hintergrund starten

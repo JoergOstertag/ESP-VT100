@@ -36,7 +36,7 @@ void zeileAus(const char *z, void *) {
 void testbild() {
   vt::Terminal &t = g_term;
   t.feed("\x1b[0m\x1b[2J\x1b[H");
-  t.feed("\x1b[1mESP-VT100 Testbild\x1b[0m  (" FW_NAME " " FW_VERSION ")\r\n\r\n");
+  t.feed("\x1b[1mESP-Terminal Testbild\x1b[0m  (" FW_NAME " " FW_VERSION ")\r\n\r\n");
   for (int i = 0; i < 8; ++i) {
     char b[48];
     snprintf(b, sizeof(b), "\x1b[%dm %d \x1b[0m", 40 + i, i);

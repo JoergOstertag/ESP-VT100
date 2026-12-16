@@ -14,8 +14,8 @@
 #include <emb_wifi_known_nvs.h>
 #include <emb_wps.h>
 
-#if __has_include(<esp_vt100_secrets.h>)
-#include <esp_vt100_secrets.h>
+#if __has_include(<esp_terminal_secrets.h>)
+#include <esp_terminal_secrets.h>
 #endif
 
 #include "anzeige.h"
@@ -79,8 +79,8 @@ void startMdnsUndOta() {
   s_mdns = true;
   if (MDNS.begin(GERAETE_NAME)) MDNS.addService("http", "tcp", 80);
   // Ohne Passwort startet die Bibliothek den Dienst NICHT
-#if defined(ESP_VT100_OTA_PASS)
-  otaBegin(GERAETE_NAME, ESP_VT100_OTA_PASS, OTA_HINWEIS, otaVorbereiten);
+#if defined(ESP_TERMINAL_OTA_PASS)
+  otaBegin(GERAETE_NAME, ESP_TERMINAL_OTA_PASS, OTA_HINWEIS, otaVorbereiten);
 #else
   otaBegin(GERAETE_NAME, nullptr, OTA_HINWEIS, otaVorbereiten);
 #endif
@@ -166,8 +166,8 @@ void netVergessen() {
 }
 
 const char *netWebPasswort() {
-#if defined(ESP_VT100_WEB_PASS)
-  return ESP_VT100_WEB_PASS;
+#if defined(ESP_TERMINAL_WEB_PASS)
+  return ESP_TERMINAL_WEB_PASS;
 #else
   return "";
 #endif
@@ -176,15 +176,15 @@ const char *netWebPasswort() {
 // Seit 2026-09-20 ein gemeinsames API-Passwort aller Projekte; fehlt es,
 // gilt das Web-Passwort.
 const char *netApiPasswort() {
-#if defined(ESP_VT100_API_PASS)
-  return ESP_VT100_API_PASS;
+#if defined(ESP_TERMINAL_API_PASS)
+  return ESP_TERMINAL_API_PASS;
 #else
   return netWebPasswort();
 #endif
 }
 
 bool netOtaMitPasswort() {
-#if defined(ESP_VT100_OTA_PASS)
+#if defined(ESP_TERMINAL_OTA_PASS)
   return true;
 #else
   return false;

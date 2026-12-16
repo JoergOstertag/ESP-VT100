@@ -328,3 +328,35 @@ Nutzer vermutlich ein aelteres Foto; die Textdarstellung (Font, Zellen
 Hintergrund wirkt blaeulich - vermutlich Hintergrundlicht, die Firmware
 fuellt mit RGB 0,0,0; am Geraet nachsehen. Offen bleiben "test"
 (Farben, Rahmen, Umlaute), Touch und UART.
+============================================================
+2026-12-16 10:29
+============================================================
+Projekt und GitHub-Repository heissen jetzt ESP-Terminal (vorher ESP-VT100).
+
+Prompt: "benenne das Repository und das Projekt um in ESP-Terminal"
+
+- GitHub: JoergOstertag/ESP-VT100 -> JoergOstertag/ESP-Terminal (gh repo
+  rename; GitHub leitet die alte Adresse weiter), origin auf
+  git@github.com:JoergOstertag/ESP-Terminal.git umgestellt.
+- Firmware: FW_NAME "ESP-Terminal", Geraetename (mDNS, Hotspot-Praefix,
+  OTA) "esp-terminal" -> esp-terminal.local, Hotspot esp-terminal-XXXX.
+  Web-Titel, API-Name und Testbild-Kopf ebenso.
+- Secrets-Praefix ESP_TERMINAL (platformio.ini, src/net.cpp), Kopfdatei
+  esp_terminal_secrets.h. Die gemeinsamen Passwortdateien unter
+  ~/bin/config/esp-flash gelten weiter; ein .netrc-Eintrag hiesse jetzt
+  esp_terminal-ota / -web.
+- tools/project_id.conf (PROJEKT_NAME/MUSTER, WLAN_PRAEFIX), README,
+  CLAUDE.md, TODO-Kopf.
+- Bewusst NICHT umbenannt: der NVS-Namensraum "vt100" (sonst gingen die
+  gespeicherten Einstellungen eines geflashten Geraets verloren), die
+  Emulation selbst (src/vt100.*, "VT100-Terminal" als Beschreibung) und
+  der woertlich zitierte Nutzerdialog in TODO Punkt 2.
+- Ein Geraet mit alter Firmware meldet sich bis zum naechsten Flashen
+  weiter als esp-vt100.local; der erste OTA-Upload muss deshalb mit
+  --upload-port esp-vt100.local (oder per USB) laufen.
+
+Verifikation: pio run -e jc3248w535c SUCCESS (RAM 28,7 %, Flash 19,4 %;
+gebaut mit HOME im Scratchpad und Junction auf ~/git/esp/global, weil
+~/bin/claude/esp/global auf joergo seit dem Umzug nach ~/git/esp fehlt),
+test/host/run.sh 164 Pruefungen, 0 Fehler. Am Geraet nicht geprueft
+(Board verliehen).

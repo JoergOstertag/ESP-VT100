@@ -2,7 +2,7 @@
 // "-D NAME=wert" in platformio.ini ueberschreibbar.
 #pragma once
 
-#define FW_NAME "ESP-VT100"
+#define FW_NAME "ESP-Terminal"
 // Bei jeder Aenderung zusammen mit CHANGES.txt hochzaehlen.
 #define FW_VERSION "0.6.0"
 
