@@ -308,10 +308,13 @@ wirbt nicht selbst. WLAN und BLE teilen sich das Funkteil des ESP32-S3.
 
 ## Bauen und flashen
 
-Die Firmware baut nur mit der gemeinsamen Bibliothek
-`~/bin/claude/esp/global` (WLAN, OTA, Web, API, Konsole) und deren
-Build-Skripten. `emb_inject_secrets.py` setzt beim Bauen das OTA-, Web- und
-API-Passwort aus `~/bin/claude/config/esp-flash/` ein (in
+Die Firmware baut nur mit der gemeinsamen Bibliothek `global` (WLAN, OTA,
+Web, API, Konsole) und deren Build-Skripten aus dem Repository
+github.com/JoergOstertag/esp. `platformio.ini` bindet sie ueber
+`${sysenv.HOME}/git/esp/global` ein: der Klon von `esp` muss unter
+`~/git/esp` liegen. Unter Windows ist `~/git` (Cygwin-Home) dafuer eine
+Junction auf `C:\git`, damit auch das Windows-Python von pio ihr folgt. `emb_inject_secrets.py` setzt beim Bauen das OTA-, Web- und
+API-Passwort aus `~/bin/config/esp-flash/` ein (in
 `.pio/build/*/esp_terminal_secrets.h`, nie im Repository); fehlt eines, ist
 der jeweilige Weg gesperrt.
 

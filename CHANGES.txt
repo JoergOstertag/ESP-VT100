@@ -360,3 +360,28 @@ gebaut mit HOME im Scratchpad und Junction auf ~/git/esp/global, weil
 ~/bin/claude/esp/global auf joergo seit dem Umzug nach ~/git/esp fehlt),
 test/host/run.sh 164 Pruefungen, 0 Fehler. Am Geraet nicht geprueft
 (Board verliehen).
+
+============================================================
+2026-12-17 09:18
+============================================================
+Bibliothek global ueber ${sysenv.HOME}/git/esp/global eingebunden statt ueber ~/bin/claude/esp.
+
+Prompt: "ja, emb_config_orte.py anpassen", danach "unter windows die
+junction verwenden und ggf notwendige Pfade anpassen"
+
+Die ESP-Projekte und global liegen jetzt im git-Repository
+github.com/JoergOstertag/esp (Klon ~/git/esp); unter ~/bin/claude/esp
+entfallen die Verweise. Die esp-Projekte binden global relativ ein
+(../global); ESP-Terminal ist ein eigenes Repository und nimmt auf
+Nutzerwunsch den Weg ueber die Junction: ${sysenv.HOME}/git/esp/global
+(lib_deps symlink://, extra_scripts pre:/post:). Unter Windows ist
+C:\cygwin64\home\jo\git eine Junction auf C:\git (vorher ein Cygwin-Link,
+dem das Windows-Python von pio nicht folgte), unter Linux ist ~/git/esp
+der Klon. Damit haengt der Build nicht mehr davon ab, wo ESP-Terminal
+selbst liegt. README nennt die Voraussetzung und den Config-Ort
+~/bin/config/esp-flash/, CLAUDE.md und die Kopfkommentare von src/net.h
+und src/web.h den neuen Ort.
+
+Die eigentliche Anpassung von emb_config_orte.py (Passwortdateien unter
+~/bin/config/esp-flash finden) steckt schon in esp-Commit 3c6fe16 einer
+anderen Sitzung; hier war nichts mehr daran zu aendern.

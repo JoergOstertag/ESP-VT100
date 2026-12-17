@@ -5,7 +5,7 @@
 // /wifi (auch im Captive Portal des eigenen Hotspots) oder WPS am Router.
 // Dazu eine Liste weiterer Accesspoints. Aufbau im Hintergrund, Portal,
 // WPS, OTA, Reverse-DNS und Zugangsregel kommen aus der gemeinsamen
-// Bibliothek (~/bin/claude/esp/global, emb_*); Vorlage war
+// Bibliothek (~/git/esp/global, emb_*); Vorlage war
 // MultiIO-UNO-Demo-Board (src/net.cpp).
 #pragma once
 
