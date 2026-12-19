@@ -116,6 +116,34 @@ class Terminal {
   bool cursorSichtbar() const { return cursor_an_; }
   // DECSCNM: ganzer Bildschirm invers
   bool bildInvers() const { return scr_invers_; }
+  // Modi, die bestimmen, was die Tastatur sendet (gesetzt von der Gegenstelle)
+  bool cursorTastenAnwendung() const { return cursor_anw_; }  // DECCKM
+  bool blockAnwendung() const { return block_anw_; }           // DECKPAM
+  bool zeilenvorschubModus() const { return lnm_; }            // LNM
+  // Einstellung "LF im Empfang = CR+LF" (fuer Gegenstellen, die nur LF
+  // schicken). Anders als LNM uebersteht sie reset() und ESC c.
+  void lfMitCr(bool an) { lf_cr_ = an; }
+  bool lfMitCr() const { return lf_cr_; }
+
+  // Verlauf (Scrollback): Zeilen, die oben aus dem Hauptbild rollen (nur
+  // bei Rollbereich ab Zeile 0, nicht im Alternativbild), landen in einem
+  // Ringpuffer, den der Aufrufer stellt (auf dem Board im PSRAM). Ohne
+  // Puffer gibt es keinen Verlauf. puf braucht zeilen * MAX_SPALTEN Zellen.
+  void verlaufPuffer(Zelle *puf, int zeilen);
+  int verlaufZeilen() const { return verlauf_anzahl_; }
+  int verlaufGroesse() const { return verlauf_max_; }
+  void verlaufLoeschen();
+  // Ansicht: 0 = aktuelles Bild, n = um n Zeilen in den Verlauf
+  // zurueckgeblaettert. blaettern(+n) geht zurueck (aelter), (-n) vor;
+  // begrenzt auf 0..verlaufZeilen(). Jedes empfangene Byte stellt die
+  // Ansicht wieder auf 0 (wie xterm scrollTtyOutput).
+  void blaettern(int n);
+  void ansichtEnde() { if (versatz_) { versatz_ = 0; allesGeaendert(); } }
+  int ansichtVersatz() const { return versatz_; }
+  // Zelle der ANSICHT (beachtet den Versatz); Zeile 0 = oberste sichtbare.
+  const Zelle &ansichtZelle(int zeile, int spalte) const;
+  // Fuer Tests: Text einer Zeile der Ansicht
+  int ansichtText(int z, char *buf, int max) const;
 
   // Geaenderte Zeilen seit dem letzten loeschen
   bool zeileGeaendert(int z) const { return dirty_[z]; }
@@ -203,7 +231,9 @@ class Terminal {
   // Modi
   bool origin_ = false, autowrap_ = true, cursor_an_ = true;
   bool einfuegen_ = false, lnm_ = false, scr_invers_ = false;
+  bool lf_cr_ = false;
   bool utf8_ = true;
+  bool cursor_anw_ = false, block_anw_ = false;
 
   // Zeichensaetze: 'B' = ASCII, '0' = DEC-Grafik, 'A' = UK
   uint8_t g0_ = 'B', g1_ = 'B';
@@ -244,6 +274,13 @@ class Terminal {
   void *klingel_ctx_ = nullptr;
 
   Statistik stat_{};
+
+  void verlaufAblegen(int zeile);
+  Zelle *verlauf_ = nullptr;
+  int verlauf_max_ = 0;
+  int verlauf_start_ = 0;   // Index der aeltesten Zeile
+  int verlauf_anzahl_ = 0;
+  int versatz_ = 0;
 };
 
 }  // namespace vt

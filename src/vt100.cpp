@@ -103,6 +103,8 @@ Zelle Terminal::leer() const {
 }
 
 void Terminal::reset() {
+  // Der Verlauf bleibt (ESC c, Groessenwechsel), die Ansicht springt ans Ende.
+  versatz_ = 0;
   vg_ = hg_ = FARBE_STD;
   attr_ = 0;
   alt_aktiv_ = false;
@@ -117,6 +119,8 @@ void Terminal::reset() {
   cursor_an_ = true;
   einfuegen_ = false;
   lnm_ = false;
+  cursor_anw_ = false;
+  block_anw_ = false;
   scr_invers_ = false;
   g0_ = g1_ = 'B';
   gl_g1_ = false;
@@ -156,6 +160,55 @@ int Terminal::zeileText(int z, char *buf, int max) const {
   return n;
 }
 
+int Terminal::ansichtText(int z, char *buf, int max) const {
+  int n = 0;
+  for (int s = 0; s < spalten_ && n < max - 1; ++s) buf[n++] = (char)ansichtZelle(z, s).glyph;
+  while (n > 0 && buf[n - 1] == ' ') --n;
+  buf[n] = 0;
+  return n;
+}
+
+void Terminal::verlaufPuffer(Zelle *puf, int zeilen) {
+  verlauf_ = zeilen > 0 ? puf : nullptr;
+  verlauf_max_ = verlauf_ ? zeilen : 0;
+  verlaufLoeschen();
+}
+
+void Terminal::verlaufLoeschen() {
+  verlauf_start_ = verlauf_anzahl_ = 0;
+  ansichtEnde();
+}
+
+void Terminal::verlaufAblegen(int zeile) {
+  if (!verlauf_) return;
+  int ziel;
+  if (verlauf_anzahl_ < verlauf_max_) {
+    ziel = (verlauf_start_ + verlauf_anzahl_++) % verlauf_max_;
+  } else {  // voll: die aelteste Zeile ueberschreiben
+    ziel = verlauf_start_;
+    verlauf_start_ = (verlauf_start_ + 1) % verlauf_max_;
+  }
+  memcpy(&verlauf_[ziel * MAX_SPALTEN], &haupt_[zeile * MAX_SPALTEN], sizeof(Zelle) * MAX_SPALTEN);
+}
+
+void Terminal::blaettern(int n) {
+  int v = versatz_ + n;
+  if (v > verlauf_anzahl_) v = verlauf_anzahl_;
+  if (v < 0) v = 0;
+  if (v != versatz_) {
+    versatz_ = v;
+    allesGeaendert();
+  }
+}
+
+const Zelle &Terminal::ansichtZelle(int z, int s) const {
+  if (z >= versatz_) return zelle(z - versatz_, s);
+  // z < versatz_: Verlaufszeile, 1 = juengste
+  const int alter = versatz_ - z;
+  const int idx = (verlauf_start_ + verlauf_anzahl_ - alter) % verlauf_max_;
+  return verlauf_[idx * MAX_SPALTEN + s];
+}
+
 void Terminal::antworte(const char *s) {
   if (antwort_) antwort_(s, strlen(s), antwort_ctx_);
 }
@@ -183,6 +236,7 @@ uint8_t Terminal::uebersetzen(uint32_t cp) const {
 
 void Terminal::feed(uint8_t b) {
   stat_.bytes++;
+  ansichtEnde();
   // Aeltere Emulationen und der VT52-Modus des VT100 haben eigene Parser
   if (emu_ != Emulation::VT100 || vt52_modus_) {
     feedEinfach(b);
@@ -393,7 +447,7 @@ void Terminal::steuerzeichen(uint8_t b) {
     case 0x0B:
     case 0x0C:
       zeilenvorschub();
-      if (lnm_) cs_ = 0;
+      if (lnm_ || lf_cr_) cs_ = 0;
       wrapnext_ = false;
       break;
     case 0x0D:
@@ -431,6 +485,9 @@ void Terminal::hochRollen(int oben, int unten, int n) {
   if (n <= 0) return;
   const int hoehe = unten - oben + 1;
   if (n > hoehe) n = hoehe;
+  // Was oben aus dem Hauptbild rollt, kommt in den Verlauf.
+  if (oben == 0 && !alt_aktiv_)
+    for (int i = 0; i < n; ++i) verlaufAblegen(i);
   Zelle *b = bild();
   memmove(&b[oben * MAX_SPALTEN], &b[(oben + n) * MAX_SPALTEN],
           sizeof(Zelle) * MAX_SPALTEN * (hoehe - n));
@@ -605,8 +662,12 @@ void Terminal::escEnde(uint8_t b) {
     case 'Z':
       antworte("\x1b[?1;2c");
       break;
-    case '=':  // DECKPAM / DECKPNM: Tastatur gehoert der Gegenstelle
-    case '>':
+    case '=':  // DECKPAM: Ziffernblock sendet Anwendungsfolgen (fuer die BLE-Tastatur)
+      block_anw_ = true;
+      break;
+    case '>':  // DECKPNM
+      block_anw_ = false;
+      break;
     case '\\':  // ST ohne String
       break;
     default:
@@ -700,7 +761,8 @@ void Terminal::csiEnde(uint8_t b) {
       } else if (m == 2) {
         loeschenZeilen(0, zeilen_);
       }
-      // 3 (Scrollback loeschen): es gibt keinen Scrollback
+      else if (m == 3)  // xterm: Verlauf loeschen, Bild bleibt
+        verlaufLoeschen();
       wrapnext_ = false;
       break;
     }
@@ -850,7 +912,9 @@ void Terminal::modus(bool setzen) {
           return;  // weitere Parameter waeren schon VT52 -- wie das Original
         }
         break;
-      case 1:   // DECCKM: Cursortasten -- die sendet die Gegenseite
+      case 1:  // DECCKM: Cursortasten senden ESC O statt ESC [ (BLE-Tastatur)
+        cursor_anw_ = setzen;
+        break;
       case 4:   // DECSCLM (weiches Rollen)
       case 8:   // DECARM
       case 12:  // Blinken des Cursors

@@ -7,9 +7,9 @@
 #include "config.h"
 #include "vt100.h"
 
-Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT,
-                         (uint8_t)vt::Emulation::VT100,
-                         "", "", "", "", TELNET_PORT_VORGABE, false};
+Einstellungen g_einst = {VT_BAUD_VORGABE, "8N1", VT_ZEILEN_VORGABE, true, BL_VORGABE_PROZENT, false,
+                         false, false, false, false, false, (uint8_t)vt::Emulation::VT100,
+                         "", TELNET_PORT_VORGABE, false};
 
 void einstellungenText(char *ziel, size_t groesse, const char *quelle) {
   strncpy(ziel, quelle, groesse - 1);
@@ -28,7 +28,7 @@ bool einstellungenHostGueltig(const char *h) {
 
 namespace {
 // String aus dem NVS in ein festes Feld; zu lange Eintraege werden
-// verworfen statt abgeschnitten (ein halbes Passwort hilft niemandem).
+// verworfen statt abgeschnitten (ein halber Hostname hilft niemandem).
 void ladeText(Preferences &p, const char *schluessel, char *ziel, size_t groesse) {
   String v = p.getString(schluessel, ziel);
   if (v.length() < groesse) einstellungenText(ziel, groesse, v.c_str());
@@ -67,13 +67,15 @@ void einstellungenLaden() {
   if (g_einst.zeilen < vt::MIN_ZEILEN || g_einst.zeilen > vt::MAX_ZEILEN) g_einst.zeilen = VT_ZEILEN_VORGABE;
   g_einst.utf8 = p.getBool("utf8", g_einst.utf8);
   g_einst.helligkeit = p.getUChar("hell", g_einst.helligkeit);
-  if (g_einst.helligkeit < 1 || g_einst.helligkeit > 100) g_einst.helligkeit = BL_VORGABE_PROZENT;
+  if (g_einst.helligkeit > 100) g_einst.helligkeit = 100;
+  g_einst.layout_us = p.getBool("layout_us", g_einst.layout_us);
+  g_einst.xonxoff = p.getBool("xonxoff", g_einst.xonxoff);
+  g_einst.echo = p.getBool("echo", g_einst.echo);
+  g_einst.enter_crlf = p.getBool("enter_crlf", g_einst.enter_crlf);
+  g_einst.lf_cr = p.getBool("lf_cr", g_einst.lf_cr);
+  g_einst.bs_08 = p.getBool("bs_08", g_einst.bs_08);
   g_einst.emulation = p.getUChar("emu", g_einst.emulation);
   if (g_einst.emulation >= (uint8_t)vt::Emulation::ANZAHL) g_einst.emulation = (uint8_t)vt::Emulation::VT100;
-  ladeText(p, "wlan_ssid", g_einst.wlan_ssid, sizeof(g_einst.wlan_ssid));
-  ladeText(p, "wlan_pw", g_einst.wlan_pw, sizeof(g_einst.wlan_pw));
-  ladeText(p, "ap_pw", g_einst.ap_pw, sizeof(g_einst.ap_pw));
-  if (strlen(g_einst.ap_pw) < 8) g_einst.ap_pw[0] = 0;  // WPA2 braucht 8 -> neu erzeugen
   ladeText(p, "tn_host", g_einst.telnet_host, sizeof(g_einst.telnet_host));
   if (g_einst.telnet_host[0] && !einstellungenHostGueltig(g_einst.telnet_host)) g_einst.telnet_host[0] = 0;
   g_einst.telnet_port = p.getUShort("tn_port", g_einst.telnet_port);
@@ -93,10 +95,13 @@ void einstellungenSpeichern() {
   p.putUChar("zeilen", g_einst.zeilen);
   p.putBool("utf8", g_einst.utf8);
   p.putUChar("hell", g_einst.helligkeit);
+  p.putBool("layout_us", g_einst.layout_us);
+  p.putBool("xonxoff", g_einst.xonxoff);
+  p.putBool("echo", g_einst.echo);
+  p.putBool("enter_crlf", g_einst.enter_crlf);
+  p.putBool("lf_cr", g_einst.lf_cr);
+  p.putBool("bs_08", g_einst.bs_08);
   p.putUChar("emu", g_einst.emulation);
-  p.putString("wlan_ssid", g_einst.wlan_ssid);
-  p.putString("wlan_pw", g_einst.wlan_pw);
-  p.putString("ap_pw", g_einst.ap_pw);
   p.putString("tn_host", g_einst.telnet_host);
   p.putUShort("tn_port", g_einst.telnet_port);
   p.putBool("tn_auto", g_einst.telnet_auto);

@@ -1,107 +1,26 @@
-TODO ESP-VT100
-==============
+TODO ESP-Terminal
+=================
 
 UEBERSICHT
-6. Weitere Emulationen - historisch: als naechstes TeleVideo 925
-7. Webinterface (Bild + Tastatur) - WLAN und Webseite seit 0.4.0 da, Bild/Tastatur offen
-8. Anmeldung fuer die Konfigurationsseite - offen, Entscheidung des Nutzers
-2. Tastatur am Geraet - Bildschirmtastatur oder USB-Host, Entscheidung offen
-3. Scrollback - nicht begonnen, Bedienweg (Wischen) offen
+8. Weitere Emulationen - historisch: als naechstes TeleVideo 925
+9. Telnet: Zustand in der JSON-API /api/v1 - nicht begonnen
 
 PRUEFLISTE - UEBERSICHT
-Hardware (JC3248W535C am Rechner):
-1. Erster Lauf am Board - laeuft; offen: Bild ansehen, Touch/Wischen, UART 44/43
-4. 0.4.0 bauen und flashen - Host-Test + echter Compiler (-c), nicht gelinkt/geflasht
-5. RS232-Adapter - Schaltplan/Anleitung fertig, nicht aufgebaut
+Hardware (JC3248W535C am Rechner) - Board verliehen, fruehestens Ende Januar 2027 zurueck:
+1. Erster Lauf am Board - Lage/Schrift per Foto ok; offen: "test", Touch, UART 44/43
+2. BLE-Tastatur (0.3.0) - gebaut, mit echter Tastatur noch nie gekoppelt
+4. WLAN/OTA/Web (0.4.0) - laeuft; offen: Hotspot/Portal, QR-Seite, OTA-Upload
+5. Einstellungsseite (0.5.0) - am Display ansehen/antippen, XON/XOFF mit Gegenstelle
+3. Verlauf/Zurueckblaettern (0.6.0) - nie geflasht: Wischen, Umschalt+Bild auf/ab
+6. Nachzug 0.7.0 (Emulationen, Telnet, Checks) - Host-Test + echter Compiler (-c), nie gelinkt/geflasht
+7. RS232-Adapter - Schaltplan/Anleitung fertig, nicht aufgebaut
 
-Letzter Security-Scan: 2026-12-14 (0.2.2, Baum + Historie: keine Secrets)
-Letzter Logik-Check: 2026-12-14 (0.2.2, alle Befunde behoben)
-Letzter kompletter Logik-Check: 2026-12-14 (0.2.2, Quelltext, Doku, clang-tidy, Fuzz)
-
-
-[ ] 2. Tastatur am Geraet
-    Heute kommt die Eingabe nur ueber den USB-Rechner (Befehl "tastatur").
-    Moeglich: Bildschirmtastatur auf dem Touch (kostet die halbe
-    Bildhoehe), oder eine USB-Tastatur am OTG-Port des S3 (dann faellt die
-    USB-Konsole weg). Entscheidung des Nutzers.
-
-[ ] 3. Scrollback
-    Zurueckblaettern per Wischgeste; PSRAM reicht fuer mehrere tausend
-    Zeilen. Wischen wechselt heute die Seite (Terminal, Info, Stecker);
-    Zurueckblaettern braeuchte einen anderen Bedienweg.
+Letzter Security-Scan: 2026-12-14 (0.2.2, nur der fruehere Zweig; die main-Teile 0.3.0-0.6.0 noch nie)
+Letzter Logik-Check: 2026-12-14 (0.2.2, ebenso nur der fruehere Zweig)
+Letzter kompletter Logik-Check: 2026-12-14 (0.2.2, ebenso; 0.7.0: Host-Tests + Compiler ohne Warnungen)
 
 
-PRUEFLISTE
-==========
-
-Hardware: JC3248W535C am Rechner
---------------------------------
-[ ] 1. Erster Lauf am Board
-    Am 2026-12-13 auf das Kangoo-Display-2 geflasht:
-    Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,
-    Konsole und "senden" laufen (siehe CHANGES). Noch offen:
-    - Befehl "test" AM DISPLAY ansehen: Farben, Unterstreichung, Rahmen
-      ohne Luecken, Umlaute, Lage/Drehung des Bildes.
-    - UART: GPIO43 mit GPIO44 brücken, "senden hallo" muss auf dem Display
-      erscheinen; dann an P1 (Siebdruck GND/RX/TX/+5V) nachmessen, ob dort
-      wirklich GPIO44/43 liegen (GPIO-Nummern nur aus Community-Angaben).
-    - Wischen links/rechts wechselt Terminal -> Info -> Stecker und zurueck,
-      Antippen springt zum Terminal, BOOT-Taste schaltet weiter.
-    - Steckerseite (0.2.0) am Display ansehen: Beschriftung lesbar, nichts
-      ueberlappt; Vorlage ist doc/stecker.svg.
-    - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
-      Ueberlauf-Zaehler muss 0 bleiben.
-    - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.
-    - P5 am Siebdruck: "B+" (Steckerzeichnung) oder "BAT+" (README)?
-      Die falsche Stelle angleichen.
-
-[ ] 4. 0.4.0 bauen und flashen
-    0.2.1 bis 0.3.0 sind nur mit dem Host-Test und Arduino-Attrappen geprueft, nicht
-    mit "pio run -e jc3248w535c" gebaut (in der Cloud-Umgebung gesperrt).
-    0.4.0: alle Quellen mit dem echten Xtensa-Compiler gegen Kern 2.0.17
-    uebersetzt (ohne Warnungen), aber nicht gelinkt -- RAM/Flash-Belegung
-    mit WLAN unbekannt.
-    Bauen (ohne Warnungen erwartet), flashen, dann pruefen:
-    - "info": Zeilen "UART:" und "UART-Fehler: ... Unterbrechung 0".
-    - Info-Seite am Display: Board-Zeile umbrochen, nichts abgeschnitten.
-    - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
-      Statuszeile bleibt stehen (DECSTBM begrenzt).
-    - "format 7E1 " (mit Leerzeichen) wird angenommen.
-    - Startmeldung "Ver: 0.4.0".
-    - WLAN: ohne Eintrag Zugangspunkt ESP-VT100-xxxx, Passwort auf der
-      Info-Seite; http://192.168.4.1/ zeigt die Konfigurationsseite.
-      "wlan-ssid"/"wlan-passwort": Hausnetz, http://esp-vt100.local/.
-      Falsches Passwort: nach 20 s zusaetzlich Zugangspunkt.
-    - Telnet: auf einem Rechner socat (README) starten, auf der Seite IP und
-      Port eintragen, "Speichern und verbinden": Prompt erscheint, "tastatur"
-      tippt, "stty size" zeigt 24 80, "echo $TERM" zeigt vt100. "zeilen 30"
-      waehrend der Verbindung -> "stty size" 30 80. Gegen einen echten
-      telnetd (Port 23) Anmeldung pruefen. "trennen", Server beenden,
-      Server nicht erreichbar, "telnet auto an" + Neustart.
-    - Waehrend Telnet: Daten am UART -> "info" zaehlt "verworfen", Display
-      bleibt beim Telnet-Bild.
-    - Dauerlast ueber Telnet (z.B. "cat grosse-datei"): Anzeige, Touch und
-      Konsole bleiben bedienbar; Heap bei "info" beobachten.
-    - Je Emulation "emulation <name>" und "test" am Display ansehen;
-      "info" muss danach 0 nicht unterstuetzte Sequenzen zeigen. Neustart:
-      die gewaehlte Emulation bleibt.
-    - Gegenstelle mit TERM=vt52 / adm3a / h1500: z.B. "vi" oder "less"
-      laufen lassen und das Bild beurteilen.
-    - Auch "pio run -e jc3248w535c_p3" bauen: Startmeldung muss
-      "RX GPIO17, TX GPIO18" zeigen, Steckerseite "Terminal: RX IO17 TX IO18".
-
-[ ] 5. RS232-Adapter aufbauen und pruefen
-    Schaltplan, Verdrahtung (Fertigmodul) und Bauanleitung in doc/rs232/
-    (0.2.3), nach TI-Datenblatt MAX3232 entworfen, NICHT aufgebaut.
-    - Steckertyp und Rastermass von P3/P4 am Board messen und in
-      doc/rs232/README.md (Stueckliste J1) eintragen.
-    - Reihenfolge GND/3V3/IO17/IO18 an P3 mit dem Messgeraet bestaetigen
-      (stammt aus dem Siebdruck-Foto).
-    - Inbetriebnahme nach doc/rs232/README.md: Ladungspumpe messen,
-      Schleifentest X1-2/X1-3, dann PC mit 1:1-Kabel.
-    - Messwerte (V+, V-, Ruhepegel X1-2) in die Anleitung uebernehmen.
-
-[ ] 6. Weitere Emulationen in historischer Reihenfolge
+[ ] 8. Weitere Emulationen in historischer Reihenfolge
     Fertig (0.3.0): Glass-TTY (1963), VT52 (1975, auch als VT52-Modus des
     VT100), ADM-3A (1976), Hazeltine 1500 (1977), VT100 (1978).
     Fahrplan (Jahr des Vorbilds, TERM):
@@ -121,18 +40,144 @@ Hardware: JC3248W535C am Rechner
     VT100-Parsers), Host-Tests, cursorSequenz()/loeschSequenz(), Testbild,
     README-Tabelle.
 
-[ ] 7. Webinterface: Terminalbild im Browser, Tastatur dort
-    Idee des Nutzers (2026-12-14): Der Bildspeicher (vt::Terminal, Zellen
-    mit Glyph/Farbe/Attribut) liegt im RAM -- eine Webseite koennte ihn
-    zeigen und Tastatureingaben an die Gegenstelle schicken. Braucht WLAN;
-    damit greifen die WLAN-, OTA-, Web- und API-Regeln (CLAUDE.md).
-    Seit 0.4.0 entschieden und vorhanden: WLAN-Station + eigener
-    Zugangspunkt, Zugangsdaten im NVS, Webserver auf Port 80 (netz.cpp).
-    Offen: Schutz der Tastatureingabe (siehe 8), Uebertragung (WebSocket
-    mit geaenderten Zeilen).
+[ ] 9. Telnet in der JSON-API
+    /api/v1/state kennt den Telnet-Zustand noch nicht, /api/v1/do kein
+    "telnet verbinden/trennen". Nach den API-Regeln aus global ergaenzen.
 
-[ ] 8. Anmeldung fuer die Konfigurationsseite
-    Die Seite (0.4.0) hat keine Anmeldung: jeder im selben Netz kann
-    Telnet-Ziel und WLAN aendern. Moeglich: HTTP-Basic-Auth mit einem im NVS
-    gespeicherten Passwort (z.B. dem Zugangspunkt-Passwort), per Konsole
-    setzbar. Vor dem Webinterface mit Tastatur (7) noetig.
+
+PRUEFLISTE
+==========
+
+Hardware: JC3248W535C am Rechner
+--------------------------------
+Das Board ist verliehen (Nutzer 2026-12-14: "board ist aktuell verliehen und
+e dauert mindestens bis Ende Januar bis es wieder da ist"). Alle Punkte
+dieser Gruppe warten darauf.
+
+[ ] 1. Erster Lauf am Board
+    Am 2026-12-13 auf das Kangoo-Display-2 geflasht:
+    Startmeldung, "info", Framebuffer direkt, Touch-Controller antwortet,
+    Konsole und "senden" laufen (siehe CHANGES). Foto vom Nutzer
+    (gezeigt 2026-12-14, Firmware 0.1.0, Nutzer: "Evtl. Alt"): Querlage
+    richtig, 80 Spalten passen,
+    Schrift bei 13 px Zeilenhoehe lesbar, Cursor sichtbar; Hintergrund
+    wirkt auf dem Foto blaeulich (vermutlich Hintergrundlicht, am Geraet
+    ansehen). Noch offen:
+    - Befehl "test" AM DISPLAY ansehen: Farben, Unterstreichung, Rahmen
+      ohne Luecken, Umlaute (Lage/Drehung: per Foto bestaetigt).
+    - UART: GPIO43 mit GPIO44 brücken, "senden hallo" muss auf dem Display
+      erscheinen; dann an P1 (Siebdruck GND/RX/TX/+5V) nachmessen, ob dort
+      wirklich GPIO44/43 liegen (GPIO-Nummern nur aus Community-Angaben).
+    - Wischen links/rechts wechselt Terminal -> Info -> Stecker und zurueck,
+      Antippen springt zum Terminal, BOOT-Taste schaltet weiter.
+    - Steckerseite (0.2.0) am Display ansehen: Beschriftung lesbar, nichts
+      ueberlappt; Vorlage ist doc/stecker.svg.
+    - Dauerlast: z.B. "cat grosse-datei" mit 921600 Baud, "info" danach:
+      Ueberlauf-Zaehler muss 0 bleiben.
+    - vim/less/top auf der Gegenstelle (TERM=xterm) ansehen.
+    - P5 am Siebdruck: "B+" (Steckerzeichnung) oder "BAT+" (README)?
+      Die falsche Stelle angleichen.
+
+
+[ ] 2. BLE-Tastatur mit einer echten Tastatur pruefen
+    Entscheidung 2026-12-13 auf die Frage "Soll ich die BLE-Tastatur in
+    ESP-VT100 einbauen?": "Ja, einbauen". Gebaut in 0.3.0
+    (src/bt_tastatur.cpp, src/tasten.cpp); Tastenuebersetzung im Host-Test,
+    die Funkseite NOCH NIE mit einer Tastatur gelaufen. Vorhandene
+    Tastatur: Cherry DW 9000 Slim (Datenblatt: Bluetooth 4.0 Low Energy;
+    Set mit Maus -- die Maus beim Koppeln ausgeschaltet lassen). Zu pruefen:
+    - Info-Seite, Knopf "Tastatur koppeln" (oder "bt koppeln"), Tastatur in
+      den Kopplungsmodus: wird sie gefunden, erscheint der PIN gross, klappt
+      die Kopplung mit PIN + Enter? Konsole zeigt "[bt] ..."-Zeilen.
+    - Tippen in einer Shell der Gegenstelle: Umlaute, AltGr (@ { [ ] } \ ~ |),
+      Pfeile in vim/less, F-Tasten in mc/htop, Strg-C, Tastenwiederholung.
+      Bei falschen Zeichen "bt roh an" und die Berichte notieren.
+    - Feststelltaste: LED der Tastatur folgt (wenn sie eine hat).
+    - Neustart des Boards und Aufwachen der Tastatur: verbindet sie sich
+      wieder von selbst? UNGEKLAERT fuer Tastaturen mit wechselnder
+      (aufloesbarer) Adresse: die Wiedererkennung verlaesst sich darauf,
+      dass NimBLE/der Controller die Adresse ueber den gespeicherten IRK
+      aufloest (Host-Privacy ist im Arduino-NimBLE fuer den S3 nicht
+      eingeschaltet). Klappt es nicht, meldet die Konsole "ist nicht
+      gekoppelt -- getrennt"; dann CONFIG_BT_NIMBLE_HOST_BASED_PRIVACY
+      pruefen.
+    - Fremde Tastatur ausserhalb des Kopplungsmodus: muss abgewiesen werden.
+
+[ ] 4. WLAN, OTA, Weboberflaeche (0.4.0)
+    Am 2026-12-13 per USB geflasht, im Heimnetz-WLAN, Web und
+    API antworten (CHANGES). Noch offen:
+    - Hotspot mit Captive Portal am Handy (lief nur kurz, unbenutzt).
+    - Konsole "wifi": Scan-Liste, Passwort als '*'.
+    - WLAN-Seite am Display: QR-Code mit dem Handy scannen.
+    - OTA: pio.sh run -e jc3248w535c_ota -t upload mit erreichbarem Board
+      (Werkzeugfehler in global r37983 behoben, Upload selbst noch nie
+      durchgelaufen); /update im Browser mit Passwort.
+    - WLAN und BLE-Tastatur gleichzeitig: Tasten ohne Aussetzer.
+    - Signal nur -85 dBm: Verbindung ueber laengere Zeit beobachten.
+
+[ ] 5. Einstellungsseite (0.5.0)
+    Geflasht, ueber die Konsole geprueft (CHANGES). Noch offen:
+    - Seite am Display ansehen: Lesbarkeit, Zeilen treffen beim Tippen.
+    - XON/XOFF mit einer echten Gegenstelle (z.B. Linux "stty ixon").
+    - Startzeile von 20:2x noch nicht geflasht (USB-Port war belegt).
+
+[ ] 3. Verlauf / Zurueckblaettern (0.6.0)
+    Bedienung entschieden (Nutzer 2026-12-14, Frage "Wie soll man im
+    Terminal zurueckblaettern?", Antwort "Beides": senkrechtes Wischen UND
+    Umschalt+Bild auf/ab). Gebaut und mit Host-Tests geprueft, nie
+    geflasht. Am Board pruefen:
+    - Wischen runter/hoch im Terminal blaettert je eine halbe Seite, quer
+      wechselt weiter die Seite (Schwelle 60 px reicht, keine Verwechslung).
+    - Kennung "Verlauf -n/m" oben rechts lesbar, verschwindet am Ende.
+    - Antippen im Verlauf springt ans Ende (nicht zur Info-Seite).
+    - Umschalt+Bild auf/ab an der BLE-Tastatur, auch gehalten.
+    - Dauerempfang: Bildaufbau beim Zurueckblaettern schnell genug
+      (jedes Blaettern zeichnet alle Zeilen neu).
+    - Info-Seite: "Verlauf n/4000", ps_malloc der 1,25 MB gelingt.
+
+[ ] 6. Nachzug 0.7.0 bauen und flashen
+    Die Arbeit aus dem frueheren Zweig (0.2.1 Secret-/Logik-Check, 0.2.2
+    Komplett-Check, 0.2.3 RS232-Adapter, 0.3.0 Emulationen, 0.4.0 Telnet)
+    ist in 0.7.0 auf den Stand von main (BLE, WLAN/OTA/Web, Verlauf)
+    gebracht. Alle Quellen mit dem echten Xtensa-Compiler gegen Kern
+    2.0.17, global, NimBLE 2.6.0 und QRCode uebersetzt (ohne Warnungen),
+    aber nicht gelinkt -- RAM/Flash-Belegung unbekannt.
+    Bauen (flash.sh -e jc3248w535c, ohne Warnungen erwartet), dann pruefen:
+    - "info": Zeilen "Emulation:", "Telnet:", "UART-Fehler: ... Unterbrechung 0".
+    - Info-Seite am Display: zwei Zeilen mehr (Emulation, Telnet), nichts
+      ueberlappt den Knopf "Tastatur koppeln".
+    - Einstellungsseite: jetzt 12 Zeilen zu 24 px (erste: Emulation),
+      Fusszeile frei, Tippen trifft die richtige Zeile.
+    - "zeilen 20", auf der Gegenstelle mit stty rows 24 "less" oder "vi":
+      Statuszeile bleibt stehen (DECSTBM begrenzt).
+    - "format 7E1 " (mit Leerzeichen) wird angenommen.
+    - Startmeldung "Ver: 0.7.0".
+    - Telnet: auf einem Rechner socat (README) starten, auf der Startseite
+      der Weboberflaeche IP und Port eintragen, "Speichern und verbinden":
+      Prompt erscheint, BLE-Tastatur und "tastatur" tippen, "stty size"
+      zeigt 24 80, "echo $TERM" zeigt vt100. "zeilen 30" waehrend der
+      Verbindung -> "stty size" 30 80. Gegen einen echten telnetd (Port 23)
+      Anmeldung pruefen. "trennen", Server beenden, Server nicht
+      erreichbar, "telnet auto an" + Neustart, Telnet ueber den Hotspot.
+    - Waehrend Telnet: Daten am UART -> "info" zaehlt "verworfen (Telnet)",
+      Display bleibt beim Telnet-Bild.
+    - Dauerlast ueber Telnet (z.B. "cat grosse-datei"): Anzeige, Touch, BLE
+      und Konsole bleiben bedienbar; Heap bei "info" beobachten.
+    - Je Emulation (Einstellungsseite oder "emulation <name>") "test" am
+      Display ansehen; "info" muss danach 0 nicht unterstuetzte Sequenzen
+      zeigen. Neustart: die gewaehlte Emulation bleibt.
+    - Cursortasten der BLE-Tastatur in VT52/ADM-3A/Hazeltine mit TERM=vt52
+      / adm3a / h1500 in "vi" oder "less" pruefen.
+    - "flash.sh -e jc3248w535c_p3": Startmeldung "RX GPIO17, TX GPIO18",
+      Steckerseite "Terminal: RX IO17 TX IO18".
+
+[ ] 7. RS232-Adapter aufbauen und pruefen
+    Schaltplan, Verdrahtung (Fertigmodul) und Bauanleitung in doc/rs232/
+    (0.2.3), nach TI-Datenblatt MAX3232 entworfen, NICHT aufgebaut.
+    - Steckertyp und Rastermass von P3/P4 am Board messen und in
+      doc/rs232/README.md (Stueckliste J1) eintragen.
+    - Reihenfolge GND/3V3/IO17/IO18 an P3 mit dem Messgeraet bestaetigen
+      (stammt aus dem Siebdruck-Foto).
+    - Inbetriebnahme nach doc/rs232/README.md: Ladungspumpe messen,
+      Schleifentest X1-2/X1-3, dann PC mit 1:1-Kabel.
+    - Messwerte (V+, V-, Ruhepegel X1-2) in die Anleitung uebernehmen.

@@ -84,7 +84,7 @@ static const Element BILD[] = {
     {Typ::FLAECHE, 150, 6, 90, 56, METALL, nullptr},
     {Typ::TEXT, 160, 22, 0, 0, PLATINE, "TF1"},
     {Typ::TEXT, 160, 34, 0, 0, PLATINE, "microSD"},
-    {Typ::TEXT, 128, 68, 0, 0, GPIO, "CS10 SCK12 MOSI11 MISO13"},
+    {Typ::TEXT, 128, 68, 0, 0, GPIO, "CS10 SCK12 MOSI11 MISO13 3V3"},
 
     // P5 Akku, SW1
     {Typ::FLAECHE, 296, 8, 38, 14, STECKER, nullptr},
@@ -93,13 +93,14 @@ static const Element BILD[] = {
     {Typ::TEXT_MITTE, 305, 26, 0, 0, MASSE, "B-"},
     {Typ::TEXT_MITTE, 325, 26, 0, 0, STROM, "B+"},
     {Typ::TEXT, 292, 38, 0, 0, KOPF, "P5 Akku"},
+    {Typ::TEXT, 292, 50, 0, 0, BESCHRIFTUNG, "LiPo 1S 3,7/4,2V"},
     {Typ::FLAECHE, 352, 8, 16, 14, METALL, nullptr},
     {Typ::TEXT, 351, 26, 0, 0, BESCHRIFTUNG, "SW1"},
 
     // USB-C
     {Typ::FLAECHE, 446, 60, 22, 56, METALL, nullptr},
     {Typ::TEXT_RECHTS, 440, 78, 0, 0, KOPF, "USB-C"},
-    {Typ::TEXT_RECHTS, 440, 90, 0, 0, BESCHRIFTUNG, "Konsole"},
+    {Typ::TEXT_RECHTS, 440, 90, 0, 0, BESCHRIFTUNG, "Konsole, 5 V"},
 
     // P1 UART -- der Terminal-Eingang
     {Typ::TEXT_RECHTS, 470, 126, 0, 0, KOPF, "P1 UART"},
@@ -141,12 +142,27 @@ static const Element BILD[] = {
     {Typ::TEXT_MITTE, 49, 224, 0, 0, BESCHRIFTUNG, "BOOT"},
     {Typ::TEXT_MITTE, 49, 236, 0, 0, GPIO, "IO0"},
 
+    // Spannungen laut Herstellerschaltplan JC3248W535 V1.0 (Bilder im Repo
+    // github.com/NorthernMan54/JC3248W535EN, docs/*_schematic.jpg) und
+    // ESP32-S3-Datenblatt v2.2 (VIH max = VDD + 0,3 V); nicht nachgemessen.
+    {Typ::TEXT, 134, 84, 0, 0, KOPF, "Spannungen:"},
+    {Typ::TEXT, 134, 96, 0, 0, GPIO, "alle IO 3,3 V"},
+    {Typ::TEXT, 134, 107, 0, 0, STROM, "NICHT 5V-fest!"},
+    {Typ::TEXT, 134, 118, 0, 0, BESCHRIFTUNG, "max. 3,6 V"},
+    {Typ::TEXT, 134, 132, 0, 0, GPIO, "P1 RX/TX 3,3V"},
+    {Typ::TEXT, 134, 143, 0, 0, BESCHRIFTUNG, " je 100R, kein"},
+    {Typ::TEXT, 134, 154, 0, 0, BESCHRIFTUNG, " Pegelwandler"},
+    {Typ::TEXT, 134, 168, 0, 0, STROM, "P1 +5V: Ein-"},
+    {Typ::TEXT, 134, 179, 0, 0, BESCHRIFTUNG, " und Ausgang,"},
+    {Typ::TEXT, 134, 190, 0, 0, BESCHRIFTUNG, " max. 5 V"},
+    {Typ::TEXT, 134, 201, 0, 0, BESCHRIFTUNG, " (TVS ab 6 V)"},
+
     // Hinweis zu P2 (Messungen aus kangoo-display)
     {Typ::TEXT, 134, 226, 0, 0, GRAU, "IO5 misst den Akku,"},
     {Typ::TEXT, 134, 238, 0, 0, GRAU, "IO6 meldet Laden"},
 
     // P4 (unten links)
-    {Typ::TEXT, 8, 256, 0, 0, KOPF, "P4"},
+    {Typ::TEXT, 8, 256, 0, 0, KOPF, "P4 I2C 3,3V"},
     {Typ::FLAECHE, 8, 290, 80, 22, STECKER, nullptr},
     UNTEN_PIN(18), UNTEN_PIN(38), UNTEN_PIN(58), UNTEN_PIN(78),
     UNTEN_TXT(18, MASSE, "GND"), UNTEN_TXT(38, STROM, "3V3"),
@@ -160,7 +176,7 @@ static const Element BILD[] = {
     UNTEN_TXT(150, GPIO, "17"), UNTEN_TXT(170, GPIO, "18"),
 
     // P2 (8 GPIOs)
-    {Typ::TEXT, 196, 256, 0, 0, KOPF, "P2 GPIO"},
+    {Typ::TEXT, 196, 256, 0, 0, KOPF, "P2 GPIO 3,3V"},
     {Typ::FLAECHE, 196, 290, 160, 22, STECKER, nullptr},
     UNTEN_PIN(206), UNTEN_PIN(226), UNTEN_PIN(246), UNTEN_PIN(266),
     UNTEN_PIN(286), UNTEN_PIN(306), UNTEN_PIN(326), UNTEN_PIN(346),
@@ -172,7 +188,7 @@ static const Element BILD[] = {
     {Typ::TEXT, 372, 256, 0, 0, KOPF, "P6 Lautspr."},
     {Typ::FLAECHE, 376, 290, 44, 22, STECKER, nullptr},
     UNTEN_PIN(388), UNTEN_PIN(408),
-    UNTEN_TXT(398, BESCHRIFTUNG, "SPEAK"),
+    UNTEN_TXT(398, BESCHRIFTUNG, "BTL 5V"),
 };
 static const int BILD_ANZAHL = sizeof(BILD) / sizeof(BILD[0]);
 

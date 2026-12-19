@@ -10,16 +10,17 @@ struct Einstellungen {
   uint8_t zeilen;  // 10..40
   bool utf8;
   uint8_t helligkeit;  // Prozent
+  bool layout_us;      // BLE-Tastatur: US-Belegung statt deutscher
+  bool xonxoff;        // Software-Handshake XON/XOFF in beide Richtungen
+  bool echo;           // lokales Echo: Eingaben auch selbst anzeigen
+  bool enter_crlf;     // Enter sendet CR LF statt CR
+  bool lf_cr;          // LF im Empfang wirkt als CR LF
+  bool bs_08;          // Ruecktaste sendet BS (08) statt DEL (7F)
   uint8_t emulation;   // vt::Emulation als Zahl (Vorgabe VT100)
-
-  // Netz (seit 0.4.0). Zugangsdaten stehen nur im NVS des Boards, nie im
-  // Quelltext: leer = kein WLAN-Netz eingetragen -> eigener Zugangspunkt.
-  char wlan_ssid[33];      // 802.11: hoechstens 32 Zeichen
-  char wlan_pw[65];        // WPA2: 8..63 Zeichen (64 = Hex-Schluessel)
-  char ap_pw[17];          // Zugangspunkt; beim ersten Start zufaellig erzeugt
-  char telnet_host[64];    // IP-Adresse oder Name des Telnet-Servers
-  uint16_t telnet_port;    // 1..65535, Vorgabe 23
-  bool telnet_auto;        // nach dem Start (und nach Abbruch) verbinden
+  // Telnet-Client (0.7.0). Die WLAN-Zugangsdaten verwaltet net.cpp.
+  char telnet_host[64];  // IP-Adresse oder Name des Telnet-Servers
+  uint16_t telnet_port;  // 1..65535, Vorgabe 23
+  bool telnet_auto;      // nach dem Start (und nach Abbruch) verbinden
 };
 
 extern Einstellungen g_einst;

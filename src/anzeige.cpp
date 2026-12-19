@@ -6,9 +6,16 @@
 // Bibliothek gibt ihre Tabelle nicht heraus, und das Zeichnen ueber
 // drawChar() laesst zwischen Rahmenzeichen Luecken (siehe zelleZeichnen()).
 #include <font/glcdfont.h>
+#include <qrcode.h>
 
+#include <emb_text.h>
+
+#include "bt_tastatur.h"
 #include "config.h"
 #include "info.h"
+#include "konfig.h"
+#include "uart_term.h"
+#include "net.h"
 #include "stecker_bild.h"
 
 namespace {
@@ -67,7 +74,7 @@ inline void punkt(uint16_t *fb, int x, int y, uint16_t farbe) {
 }
 
 void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
-  const vt::Zelle &c = t.zelle(z, s);
+  const vt::Zelle &c = t.ansichtZelle(z, s);
   uint8_t vg = c.vg == vt::FARBE_STD ? VG_STD : c.vg;
   const uint8_t hg = c.hg == vt::FARBE_STD ? HG_STD : c.hg;
   if (c.attr & vt::A_HALB) vg = vg >= 8 ? vg - 8 : (vg == 7 ? 8 : vg);
@@ -113,6 +120,9 @@ void zelleZeichnen(const vt::Terminal &t, int z, int s, bool cursor) {
   }
 }
 
+// Knopf "Tastatur koppeln" auf der Info-Seite (unten rechts, unter den Zeilen)
+constexpr int KNOPF_X = 300, KNOPF_Y = 250, KNOPF_B = 172, KNOPF_H = 40;
+
 // Eine Info-Zeile ausgeben; was nicht in die Displaybreite passt
 // (4 px Rand, 6 px je Zeichen = 79 Zeichen), wird eingerueckt umbrochen
 // statt abgeschnitten (z.B. die Board-Zeile).
@@ -144,8 +154,144 @@ void infoZeichnen() {
   canvas->setTextColor(PALETTE[14]);
   int y = 4;
   infoZeilen(infoZeile, &y, true);
+  // Kopplungs-PIN gross, damit man ihn von der Tastatur aus lesen kann
+  if (const uint32_t pin = btPasskey()) {
+    char b[24];
+    snprintf(b, sizeof(b), "PIN %06lu", (unsigned long)pin);
+    canvas->setTextSize(4);
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(8, KNOPF_Y);
+    canvas->print(b);
+    canvas->setTextSize(1);
+    canvas->setCursor(8, KNOPF_Y + 36);
+    canvas->print("an der Tastatur tippen, dann Enter");
+  }
+  const bool koppelt = btZustand() == BtZustand::KOPPELN || btZustand() == BtZustand::VERBINDET;
+  canvas->fillRoundRect(KNOPF_X, KNOPF_Y, KNOPF_B, KNOPF_H, 6, koppelt ? PALETTE[3] : PALETTE[4]);
+  canvas->setTextColor(PALETTE[15]);
+  canvas->setCursor(KNOPF_X + 12, KNOPF_Y + 16);
+  canvas->print(koppelt ? "Kopplung laeuft ..." : "Tastatur koppeln");
   canvas->setTextColor(PALETTE[11]);
   canvas->setCursor(4, LCD_HEIGHT - 12);
+  canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
+}
+
+// Einstellungsseite: je Einstellung eine Zeile "Name   [<]  Wert  [>]".
+// 12 Zeilen zu 24 px ab 22 enden bei 310, die Fusszeile steht bei 311.
+constexpr int EINST_Y0 = 22, EINST_H = 24, EINST_X_LINKS = 236, EINST_X_RECHTS = 426, EINST_KNOPF_B = 48;
+constexpr int EINST_X_TEILUNG = 292;  // links davon (ab 228) = zurueck, rechts = vor
+
+void einstZeichnen() {
+  canvas->fillScreen(PALETTE[0]);
+  canvas->setTextSize(1);
+  canvas->setTextColor(PALETTE[14]);
+  canvas->setCursor(4, 6);
+  canvas->print("Einstellungen   " FW_NAME " Ver: " FW_VERSION " (" __DATE__ ")");
+  if (uartAngehalten()) {
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(330, 6);
+    canvas->print("Gegenstelle: XOFF");
+  }
+  char w[24];
+  for (int i = 0; i < konfigAnzahl(); ++i) {
+    const int y = EINST_Y0 + i * EINST_H;
+    if (i % 2 == 0) canvas->fillRect(0, y, LCD_WIDTH, EINST_H, rgb(24, 24, 32));
+    canvas->setTextSize(2);
+    canvas->setTextColor(PALETTE[7]);
+    canvas->setCursor(6, y + 4);
+    canvas->print(konfigName(i));
+    canvas->fillRoundRect(EINST_X_LINKS, y + 2, EINST_KNOPF_B, EINST_H - 4, 4, PALETTE[4]);
+    canvas->fillRoundRect(EINST_X_RECHTS, y + 2, EINST_KNOPF_B, EINST_H - 4, 4, PALETTE[4]);
+    canvas->setTextColor(PALETTE[15]);
+    canvas->setCursor(EINST_X_LINKS + 18, y + 4);
+    canvas->print("<");
+    canvas->setCursor(EINST_X_RECHTS + 18, y + 4);
+    canvas->print(">");
+    konfigWert(i, w, sizeof(w));
+    const int breite = 12 * (int)strlen(w);
+    const int mitte = (EINST_X_LINKS + EINST_KNOPF_B + EINST_X_RECHTS) / 2;
+    canvas->setTextColor(PALETTE[11]);
+    canvas->setCursor(mitte - breite / 2, y + 4);
+    canvas->print(w);
+  }
+  canvas->setTextSize(1);
+  canvas->setTextColor(PALETTE[8]);
+  canvas->setCursor(4, LCD_HEIGHT - 9);
+  canvas->print("< > tippen aendert (sofort gespeichert)   Wischen: naechste Seite");
+}
+
+// WLAN-Seite: QR-Code zum Verbinden mit dem Netz, in dem das Geraet gerade
+// ist (oder mit seinem Hotspot), daneben Name, IP und Adressen. Heller
+// Grund, weil Handykameras einen QR-Code auf Schwarz schlecht lesen.
+// Version 7 (45x45 Module) traegt bei ECC_LOW 154 Byte - genug fuer SSID
+// mit 32 und Passwort mit 63 Zeichen samt Maskierung.
+constexpr uint8_t QR_VERSION = 7;
+String s_wlan_stand;  // was zuletzt gezeichnet wurde
+
+String wlanStand() { return netSsid() + "|" + netIp() + "|" + netDnsStatus() + "|" + String(netIstHotspot()); }
+
+void wlanZeichnen() {
+  s_wlan_stand = wlanStand();
+  const uint16_t WEISS = PALETTE[15], SCHWARZ = PALETTE[0];
+  canvas->fillScreen(WEISS);
+  canvas->setTextColor(SCHWARZ);
+  canvas->setTextSize(1);
+  canvas->setCursor(8, 6);
+  canvas->print(FW_NAME " Ver: " FW_VERSION " (" __DATE__ ")");
+  const String ssid = netSsid();
+  const int textX = 300;
+  if (ssid.isEmpty()) {
+    canvas->setTextSize(2);
+    canvas->setCursor(10, 60);
+    canvas->print("Kein WLAN aktiv");
+    canvas->setTextSize(1);
+    canvas->setCursor(10, 100);
+    canvas->print(netIstEingerichtet() ? "Verbindungsaufbau laeuft; ohne Erfolg kommt nach" : "Nichts eingerichtet.");
+    canvas->setCursor(10, 112);
+    canvas->print(netIstEingerichtet() ? "einer Minute der eigene Hotspot." : "USB-Konsole: \"wifi\"");
+  } else {
+    const String pw = netQrPasswort();
+    const std::string text = embtext::wifiQrText(ssid.c_str(), pw.c_str());
+    QRCode qr;
+    uint8_t puffer[qrcode_getBufferSize(QR_VERSION)];
+    if (qrcode_initText(&qr, puffer, QR_VERSION, ECC_LOW, text.c_str()) == 0) {
+      const int m = 6, x0 = 10, y0 = 22;
+      for (uint8_t qy = 0; qy < qr.size; qy++)
+        for (uint8_t qx = 0; qx < qr.size; qx++)
+          if (qrcode_getModule(&qr, qx, qy)) canvas->fillRect(x0 + qx * m, y0 + qy * m, m, m, SCHWARZ);
+    } else {
+      canvas->setCursor(10, 60);
+      canvas->print("QR-Code fehlgeschlagen");
+    }
+    int y = 30;
+    auto zeile = [&](const char *t, uint8_t groesse) {
+      canvas->setTextSize(groesse);
+      canvas->setCursor(textX, y);
+      canvas->print(t);
+      y += 8 * groesse + 6;
+    };
+    zeile(netIstHotspot() ? "Eigener Hotspot:" : "Verbunden mit:", 1);
+    String kurz = ssid.length() > 14 ? ssid.substring(0, 13) + "~" : ssid;
+    zeile(kurz.c_str(), 2);
+    y += 6;
+    zeile("IP:", 1);
+    zeile(netIp().c_str(), 1);
+    y += 6;
+    zeile("Name (mDNS):", 1);
+    zeile(netHostname().c_str(), 1);
+    y += 6;
+    zeile("Name (DNS):", 1);
+    String dns = netDnsStatus();
+    if (dns.length() > 28) dns = dns.substring(0, 27) + "~";
+    zeile(dns.c_str(), 1);
+    y += 10;
+    zeile("QR-Code scannen", 1);
+    zeile("zum Verbinden", 1);
+    y += 6;
+    zeile(("Web: http://" + netIp()).c_str(), 1);
+  }
+  canvas->setTextColor(PALETTE[8]);
+  canvas->setCursor(8, LCD_HEIGHT - 12);
   canvas->print("Wischen: naechste Seite   Antippen: zurueck zum Terminal");
 }
 
@@ -229,6 +375,12 @@ void anzeigeSeite(Seite s) {
 
 Seite anzeigeSeite() { return s_seite; }
 
+bool anzeigeKoppelnKnopf(int16_t x, int16_t y) {
+  // 8 px Zugabe ringsum: der Finger trifft ungenauer als der Rand
+  return s_seite == Seite::INFO && x >= KNOPF_X - 8 && x < KNOPF_X + KNOPF_B + 8 && y >= KNOPF_Y - 8 &&
+         y < KNOPF_Y + KNOPF_H + 8;
+}
+
 void anzeigeSeiteWeiter(int schritt) {
   const int n = (int)Seite::ANZAHL;
   anzeigeSeite((Seite)((((int)s_seite + schritt) % n + n) % n));
@@ -240,6 +392,10 @@ const char *anzeigeSeitenName(Seite s) {
       return "Terminal";
     case Seite::INFO:
       return "Info";
+    case Seite::EINST:
+      return "Einstellungen";
+    case Seite::WLAN:
+      return "WLAN (QR-Code)";
     case Seite::STECKER:
       return "Stecker (Rueckseite)";
     default:
@@ -265,6 +421,31 @@ void anzeigeZeichnen(vt::Terminal &t) {
     }
     return;
   }
+  if (s_seite == Seite::EINST) {
+    // Neu zeichnen nach jeder Aenderung (anzeigeEinstTipp setzt
+    // s_seite_gezeichnet zurueck) und einmal je Sekunde (XOFF-Anzeige,
+    // Aenderungen ueber Konsole oder Web).
+    if (!s_seite_gezeichnet || jetzt - s_letzter_flush >= 1000) {
+      einstZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_seite_gezeichnet = true;
+    }
+    return;
+  }
+  if (s_seite == Seite::WLAN) {
+    // Neu zeichnen nur, wenn sich Netz, IP oder Name geaendert haben
+    // (QR-Code und weisse Flaeche kosten einen vollen Flush).
+    static uint32_t pruef = 0;
+    if (!s_seite_gezeichnet || (jetzt - pruef >= 2000 && wlanStand() != s_wlan_stand)) {
+      wlanZeichnen();
+      canvas->flush();
+      s_letzter_flush = jetzt;
+      s_seite_gezeichnet = true;
+    }
+    if (jetzt - pruef >= 2000) pruef = jetzt;
+    return;
+  }
   if (s_seite == Seite::STECKER) {
     if (!s_seite_gezeichnet) {
       steckerZeichnen();
@@ -287,7 +468,8 @@ void anzeigeZeichnen(vt::Terminal &t) {
   const int cz = t.cursorZeile(), cs = t.cursorSpalte();
   if (cz != s_cur_z || cs != s_cur_s) s_blink_start = jetzt;
   const bool phase = ((jetzt - s_blink_start) / VT_CURSOR_BLINK_MS) % 2 == 0;
-  const bool cur_an = t.cursorSichtbar() && phase;
+  // Im Verlauf kein Cursor: seine Zeile ist dann woanders oder gar nicht zu sehen.
+  const bool cur_an = t.cursorSichtbar() && phase && t.ansichtVersatz() == 0;
   if (cz != s_cur_z || cs != s_cur_s || cur_an != s_cur_an) {
     if (s_cur_z >= 0 && s_cur_z < t.zeilen()) s_extra[s_cur_z] = true;
     s_extra[cz] = true;
@@ -300,6 +482,19 @@ void anzeigeZeichnen(vt::Terminal &t) {
     etwas = true;
   }
   t.geaendertLoeschen();
+  // Im Verlauf oben rechts anzeigen, wie weit zurueck (wird mit Zeile 0
+  // neu gezeichnet, und die wird bei jedem Blaettern neu gezeichnet).
+  if (etwas && t.ansichtVersatz() > 0) {
+    char b[32];
+    snprintf(b, sizeof(b), " Verlauf -%d/%d ", t.ansichtVersatz(), t.verlaufZeilen());
+    const int breite = (int)strlen(b) * ZELLE_B;
+    const int y = obenRand(t);  // nicht in den Rand: der wird beim Zurueckkehren nicht neu gezeichnet
+    canvas->fillRect(LCD_WIDTH - breite, y, breite, 8, PALETTE[11]);
+    canvas->setTextSize(1);
+    canvas->setTextColor(PALETTE[0]);
+    canvas->setCursor(LCD_WIDTH - breite, y);
+    canvas->print(b);
+  }
   s_cur_z = cz;
   s_cur_s = cs;
   s_cur_an = cur_an;
@@ -320,4 +515,13 @@ void anzeigeZeichnen(vt::Terminal &t) {
     canvas->flush();
     s_letzter_flush = jetzt;
   }
+}
+
+bool anzeigeEinstTipp(int16_t x, int16_t y) {
+  if (s_seite != Seite::EINST) return false;
+  const int zeile = (y - EINST_Y0) / EINST_H;
+  if (y < EINST_Y0 || zeile >= konfigAnzahl() || x < EINST_X_LINKS - 8) return true;
+  konfigSchritt(zeile, x < EINST_X_TEILUNG ? -1 : +1);
+  s_seite_gezeichnet = false;
+  return true;
 }

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Host-Tests ohne Board: Terminalmodell und Steckerzeichnung.
+# Host-Tests ohne Board: Terminalmodell, Tastenuebersetzung, Steckerzeichnung.
 #
 #   test/host/run.sh          # bauen und pruefen
 #   test/host/run.sh --svg    # doc/stecker.svg aus src/stecker_bild.h neu schreiben
 #
 #--man--
-# Uebersetzt src/vt100.cpp und src/emulationen.cpp mit test/host/vt100_test.cpp
-# sowie src/telnet.cpp mit test/host/telnet_test.cpp in ein frisches
-# Temp-Verzeichnis (wird danach geloescht) und startet die Tests.
+# Uebersetzt src/vt100.cpp, src/emulationen.cpp und src/tasten.cpp mit
+# test/host/vt100_test.cpp sowie src/telnet.cpp mit test/host/telnet_test.cpp
+# in ein frisches Temp-Verzeichnis (wird danach geloescht) und startet die
+# Tests.
 # Erzeugt ausserdem die Steckerzeichnung aus src/stecker_bild.h (dieselbe
 # Tabelle, die die Firmware zeichnet) und vergleicht sie mit
 # doc/stecker.svg; weicht sie ab, ist die Datei mit --svg neu zu schreiben.
@@ -57,7 +58,7 @@ g++ -std=c++17 -Wall -Wextra -DBOARD_ESP32S3_JC3248W535C -DVT_UART_RX_PIN=17 -DV
 "$tmp/stecker_p3" --pruefen
 
 g++ -std=c++17 -Wall -Wextra -O1 -o "$tmp/vt100_test" \
-    "$hier/vt100_test.cpp" "$wurzel/src/vt100.cpp" "$wurzel/src/emulationen.cpp"
+    "$hier/vt100_test.cpp" "$wurzel/src/vt100.cpp" "$wurzel/src/emulationen.cpp" "$wurzel/src/tasten.cpp"
 "$tmp/vt100_test"
 
 g++ -std=c++17 -Wall -Wextra -O1 -o "$tmp/telnet_test" \

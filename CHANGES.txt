@@ -92,10 +92,317 @@ Verifikation:
 - Nicht geprueft: das Bild am Display und die Wischgesten (niemand hat
   hingesehen) -- TODO 1.
 
+
+============================================================
+2026-12-13 19:45
+============================================================
+0.3.0: Bluetooth-LE-Tastatur als Eingabe (Koppeln per Knopf auf der Info-Seite).
+
+Prompt: "wie verbinde ich eine BT Tastatur" -- Rueckfrage "Soll ich die
+BLE-Tastatur in ESP-VT100 einbauen ...?", Antwort: "Ja, einbauen"
+
+Der ESP32-S3 kann nur Bluetooth LE; unterstuetzt werden also
+HID-over-GATT-Tastaturen.
+
+- src/bt_tastatur.cpp (neu, NimBLE-Arduino 2.6.0): eigener Task sucht,
+  koppelt (Passkey Entry: Board zeigt den PIN, Tastatur tippt ihn; MITM +
+  Secure Connections, Bonding) und verbindet. Bevorzugt das Boot-Protokoll,
+  sonst 8-Byte-Input-Reports. Berichte gehen ueber eine Queue nach loop().
+  Feststell/Num setzen die LEDs der Tastatur.
+  Sicherheit: neue Tastaturen nur im Kopplungsmodus (60 s, Knopf oder
+  "bt koppeln"); sonst wird eine Gegenstelle mit nicht gekoppelter
+  Identitaetsadresse vor der Verschluesselung getrennt und ihre Adresse
+  gemerkt. Ohne Kopplung sucht das Board nicht (Funk still). Namen fremder
+  Geraete werden vor der Ausgabe auf druckbares ASCII gefiltert.
+- src/tasten.{h,cpp} (neu, Arduino-frei): HID-Usage -> Bytefolge wie xterm,
+  Belegung DE (Vorgabe) und US, AltGr, Umlaute als UTF-8/Latin-1, Strg/Alt,
+  xterm-Modifier fuer Pfeile/F-Tasten, Ziffernblock mit/ohne Num-Lock,
+  Tastenwiederholung 500/33 ms.
+- src/vt100: DECCKM (?1), DECKPAM/DECKPNM (ESC = / ESC >) und LNM werden
+  jetzt gemerkt (vorher ueberlesen), damit die Tastatur die passenden
+  Folgen sendet.
+- Info-Seite: Zeile "Tastatur (BLE): ...", Knopf "Tastatur koppeln",
+  PIN gross. Touch liefert den Ort des Tippens (touchTippOrt()).
+- Konsole: bt, bt koppeln, bt vergessen, bt layout de|us (NVS), bt roh an|aus.
+- README: Abschnitt "Bluetooth-Tastatur"; TODO 2 (Tastatur am Geraet) ist
+  damit entschieden und gebaut, die Pruefung am Geraet steht als
+  PRUEFLISTE 2.
+
+Verifikation:
+- test/host/run.sh (Cygwin-g++): 125 Pruefungen, 0 Fehler (neu:
+  Modi im Terminal, Tasten DE/US, Steuerfolgen, Berichte/Wiederholung/
+  Rollover/Feststell).
+- pio run -e jc3248w535c: ohne Warnungen; Flash 643181 Byte (9,8 %),
+  RAM 17,5 %.
+- NICHT geprueft: alles mit Funk -- es lag keine BLE-Tastatur vor
+  (PRUEFLISTE 2).
+
+
+============================================================
+2026-12-13 20:03
+============================================================
+ESP-VT100 0.4.0: WLAN, OTA, Weboberflaeche, JSON-API und USB-Konsole aus global
+
+Prompt: "vt100 soll wlan und ota und USB Seriell bedienung bekommen. EINfach
+alles sinnvolle aus global"
+
+Damit faellt die bisherige Entscheidung "eigenstaendig, kein WLAN" (CLAUDE.md
+und README angepasst). Eingebunden aus ~/bin/claude/esp/global (als
+symlink-lib_deps, lib_compat_mode = strict), Vorlage MultiIO-UNO-Demo-Board:
+- src/net.cpp: emb_wifi_betrieb (Aufbau im Hintergrund, staerkstes bekanntes
+  Netz), Hauptnetz im NVS plus bis zu 5 weitere Accesspoints
+  (emb_wifi_known), Hotspot esp-vt100-XXXX mit Captive Portal (emb_portal,
+  sofort ohne Zugangsdaten, sonst nach 60 s), WPS (emb_wps), mDNS
+  esp-vt100.local, Reverse-DNS (emb_dnsrev), OTA mit Passwort (emb_ota).
+  Keine WLAN-Zugangsdaten im Abbild (custom_wifi_secrets = no).
+- src/web.cpp: /, /info (mit emb_pins/emb_sysinfo), /bildschirm(.txt),
+  Formular "senden", /wifi (emb_wifi_page, Scan, WPS, weitere APs),
+  /update (emb_webupdate, immer mit Passwort), /ringlog + /api/log
+  (emb_log_web), /api/v1 (emb_api_web: 14 Werte, 6 Aktionen); Zugang und
+  CSRF ueber emb_web_auth/emb_web_zugang.
+- src/konsole.cpp: Zeilen ueber emb_console (Echo, zu lange Zeilen
+  verworfen), WLAN-Menue "wifi" (Scan + Dialog, WPS, vergessen, Hotspot,
+  ohne Scan), Einzeiler "wifi [-h] <SSID> <Passwort>" (Echo als '*'),
+  netze/netzweg, coredump/coredumpweg; info mit emb_console-Trennern,
+  Bibliotheksstand und MAC-Zeile. "tastatur" bleibt.
+- Display: neue Seite WLAN (QR-Code Version 7 auf weissem Grund, Netz, IP,
+  mDNS- und DNS-Name); Info-Seite und "info" zeigen WLAN, mDNS, DNS, OTA.
+- USB-Zustand jetzt aus emb_usb_status statt eigener Abfrage; Pintabelle
+  im Format von emb_pins.h (fuer /info und /api/v1/state).
+- platformio.ini: [env] mit emb_global_rev/emb_inject_secrets
+  (Praefix ESP_VT100), Umgebung jc3248w535c_ota (espota an
+  esp-vt100.local, emb_ota_upload.py); tools/project_id.conf um die
+  WLAN-Schluessel fuer flash.sh --wlan ergaenzt.
+
+Beim Bauen meldete emb_inject_secrets.py die drei Passwortdateien unter
+~/bin/claude/config/esp-flash/ als 666; nach der Regel sofort auf 600
+gesetzt (Cygwin-chmod, per stat nachgesehen).
+
+Verifikation:
+- pio.sh run -e jc3248w535c: ohne Warnungen; RAM 28,1 % (92012 Byte),
+  Flash 1262453 Byte (19,3 % der 6,25-MB-App-Partition).
+- test/host/run.sh: 125 Pruefungen, 0 Fehler.
+- NICHT geprueft: alles am Board - das Kangoo-Display war nicht
+  angesteckt (am USB nur ein fremdes Board (andere MAC), nicht
+  geflasht). PRUEFLISTE 4.
+
+============================================================
+2026-12-13 20:29
+============================================================
+0.4.0 am Board: Flash per USB, WLAN eingerichtet, Weboberflaeche geprueft
+
+Prompt: "flashen"
+
+- Port-Pruefung am USB-Port: ESP-VT100 0.2.0 erkannt (MAC passt zur Kennung),
+  0.4.0 per USB geflasht. Ohne Zugangsdaten startete der offene Hotspot
+  esp-vt100-82BC (192.168.4.1), wie vorgesehen.
+- emb_wlan_setzen.py --port <Port> --alle: die zwei auf dem Rechner hinterlegten Netze als weitere
+  Accesspoints gesetzt; verbunden mit dem ersten, -85 dBm, Kanal 11,
+  IP <IP im Heimnetz>; esp-vt100.local antwortet (HTTP 200); kein
+  PTR-Eintrag im DNS.
+- /, /info, /bildschirm, /wifi, /ringlog: 200; /update: 401 (Passwort
+  verlangt, wie vorgesehen); /api/v1/state liefert JSON.
+- Die BLE-Tastatur (Cherry DW 9000) meldete sich als verbunden.
+
+============================================================
+2026-12-13 20:29
+============================================================
+0.5.0: Einstellungsseite auf dem Touch (Baudrate, Format, XON/XOFF, Echo ...)
+
+Prompt: "mache eine config seite auf dem Touch. Dort soll so was wie "echo
+ON", "Bausrate", SOft Handschake, ..."
+
+- Neue Display-Seite "Einstellungen" (nach Info): elf Zeilen
+  "Name [<] Wert [>]" - Baudrate, Datenformat, Handshake (aus/XON-XOFF),
+  lokales Echo, Enter sendet CR/CR+LF, LF im Empfang wie CR+LF,
+  Ruecktaste DEL/BS, Zeichensatz, Tastaturbelegung, Zeilen, Helligkeit.
+  Tippen aendert sofort und speichert im NVS.
+- src/konfig.{h,cpp}: dieselbe Liste fuer Display und den neuen
+  Konsolenbefehl "einst" (Liste / "einst <name> <wert>" / weiterschalten).
+- UART: XON/XOFF in beide Richtungen (empfangene XON/XOFF ausgewertet und
+  nicht angezeigt, Ausgabe bei XOFF in 2-KB-Puffer, eigenes XOFF bei 3/4
+  Fuellstand des 16-KB-Empfangspuffers); uartEingabe() fuer Eingetipptes
+  mit lokalem Echo (BLE-Tastatur, Konsole "tastatur"/"senden", Web, API).
+- vt100: lfMitCr() (uebersteht reset); tasten: backspace_bs. Host-Tests
+  dafuer ergaenzt.
+
+Verifikation: Build ohne Warnungen (RAM 28,7 %, Flash 19,3 %);
+test/host/run.sh 130 Pruefungen, 0 Fehler. Per USB geflasht (die OTA-
+Umgebung scheiterte, siehe unten): "einst" listet alle elf Werte, "seite
+einst" zeigt die Seite; Echo-Probe: "einst echo an", "senden echoprobe"
+-> "echoprobe" steht in /bildschirm.txt; Handshake an/aus geschaltet.
+NICHT geprueft: Seite AM DISPLAY ansehen und antippen, XON/XOFF mit
+echter Gegenstelle (PRUEFLISTE 5). Die zuletzt geaenderte Startzeile
+("Wischen: Info, Einstellungen, ...") ist gebaut, aber nicht geflasht:
+Der USB-Port war von einem anderen Programm belegt.
+
+OTA-Upload (pio.sh run -e jc3248w535c_ota -t upload) scheiterte:
+"C:\Users\<name>\bin\claude\esp\global\tools\emb_ota_esphome.py: No such file".
+Ursache in global/tools/emb_ota_upload.py Zeile 70:
+os.path.expanduser("~") nimmt unter nativem Windows-Python USERPROFILE
+(C:\Users\<name>), nicht HOME (Cygwin-Home). Fremdes Projekt - gemeldet, nicht
+geaendert.
+
+============================================================
+2026-12-13 20:29
+============================================================
+Steckerseite und README: Spannungen der Anschluesse
+
+Prompt: "recherchiere online wie viuel VOlt die Ein/AUsgänge
+haben/Vertragen und schreibe das auf die Layout Übersichtsseite"
+
+Quelle: Herstellerschaltplan JC3248W535 V1.0 (Bilder im Repo
+NorthernMan54/JC3248W535EN, docs/Power_schematic.jpg und
+ESP32_schematic.jpg) und ESP32-S3-Datenblatt v2.2. Auf der Steckerseite
+(src/stecker_bild.h, doc/stecker.svg): Block "Spannungen" (alle IO 3,3 V,
+nicht 5-V-fest, max. 3,6 V; P1 RX/TX je 100 Ohm ohne Pegelwandler; P1 +5V
+Ein- und Ausgang, max. 5 V, TVS ab 6 V), dazu LiPo 1S am Akku, 5 V an
+USB-C, 3,3 V an P2/P4/microSD, BTL 5 V am Lautsprecher. README: Abschnitt
+"Spannungen" mit Quellenangabe; P1-Belegung jetzt auch durch den
+Schaltplan belegt (noch nicht gemessen). IC-Typen IP5306/NS4168 nur aus
+Pinbelegung und Forum, so gekennzeichnet. Nicht am Board nachgemessen.
+
+============================================================
+2026-12-14 09:05
+============================================================
+OTA-Werkzeug korrigiert (global r37983); Upload selbst noch nicht belegt
+
+Prompt: "ja, korrigiere emb_ota_upload.py und pushe dann"
+
+global/tools/emb_ota_upload.py bildet den Werkzeugpfad jetzt aus $HOME
+(wie emb_config_orte.heim()) statt aus expanduser("~"), das unter
+Windows-Python USERPROFILE nimmt. Erneuter Lauf von
+pio.sh run -e jc3248w535c_ota -t upload: der Fehler "emb_ota_esphome.py:
+No such file" ist weg; der Upload scheiterte dann an "Host esp-vt100.local
+Not Found" - das Board war weder per IP noch am USB erreichbar. Der
+OTA-Upload bleibt in PRUEFLISTE 4.
+
+============================================================
+2026-12-14 14:46
+============================================================
+TODO: Pruefliste Hardware wartet, Board bis mindestens Ende Januar 2027 verliehen.
+
+Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis es wieder da ist"
+
+Nur Vermerk im TODO-Kopf und in der Gruppe Hardware der PRUEFLISTE; die
+Punkte 1, 2, 4, 5 bleiben offen. Kein Code geaendert.
+
+============================================================
+2026-12-14 15:08
+============================================================
+0.6.0: Verlauf zum Zurueckblaettern (Wischen hoch/runter, Umschalt+Bild auf/ab).
+
+Prompt: "board ist aktuell verliehen und e dauert mindestens bis Ende Januar bis es wieder da ist"
+(danach TODO-Punkt 3 aufgegriffen; Frage nach der Bedienung, Antwort "Beides")
+
+- vt100: Ringpuffer fuer Zeilen, die oben aus dem Hauptbild rollen (nur
+  Rollbereich ab Zeile 0, nicht im Zweitbild); Puffer stellt der Aufrufer.
+  Ansichtsversatz mit blaettern()/ansichtEnde()/ansichtZelle(); jedes
+  empfangene Byte springt ans Ende. ESC [3J loescht den Verlauf, ESC c und
+  Groessenwechsel nicht.
+- main: 4000 Zeilen (1,25 MB) per ps_malloc; Wischen runter/hoch im
+  Terminal = halbe Seite zurueck/vor, Antippen im Verlauf = ans Ende.
+  Startzeile gekuerzt.
+- touch: Ereignisse WISCH_HOCH/WISCH_RUNTER (gleiche Schwelle 60 px/700 ms).
+- tasten: Optionen::blaettern; Umschalt+Bild auf/ab (ohne Strg/Alt/GUI)
+  geht dorthin statt ESC [5;2~, auch bei Wiederholung. bt_tastatur:
+  halbe Seite je Druck, jede gesendete Taste holt die Ansicht ans Ende.
+- anzeige: zeichnet die Ansicht, Cursor im Verlauf aus, Kennung
+  "Verlauf -n/m" oben rechts. info: "Verlauf n/m" in der Terminal-Zeile.
+- README, TODO (Punkt 3 in die PRUEFLISTE).
+
+Verifikation: test/host/run.sh unter Cygwin 164 Pruefungen, 0 Fehler
+(neu: test_verlauf, test_blaettern_tasten). pio run -e jc3248w535c
+erfolgreich, keine Warnungen aus src/. Nicht am Board geprueft (verliehen).
+============================================================
+2026-12-14 16:59
+============================================================
+TODO Punkt 1: Foto des Displays (Firmware 0.1.0) als Teilbeleg eingetragen.
+
+Prompt: (Foto des Displays mit ESP-VT100 0.1.0), dann "Evtl. Alt"
+
+Das Foto zeigt: Querlage richtig, 80 Spalten passen in 480 px, Schrift
+bei 13 px Zeilenhoehe lesbar, Cursor sichtbar. Firmware 0.1.0, laut
+Nutzer vermutlich ein aelteres Foto; die Textdarstellung (Font, Zellen
+6x13, Drehung) ist seitdem unveraendert, der Befund gilt also weiter.
+Hintergrund wirkt blaeulich - vermutlich Hintergrundlicht, die Firmware
+fuellt mit RGB 0,0,0; am Geraet nachsehen. Offen bleiben "test"
+(Farben, Rahmen, Umlaute), Touch und UART.
+============================================================
+2026-12-16 10:29
+============================================================
+Projekt und GitHub-Repository heissen jetzt ESP-Terminal (vorher ESP-VT100).
+
+Prompt: "benenne das Repository und das Projekt um in ESP-Terminal"
+
+- GitHub: JoergOstertag/ESP-VT100 -> JoergOstertag/ESP-Terminal (gh repo
+  rename; GitHub leitet die alte Adresse weiter), origin auf
+  git@github.com:JoergOstertag/ESP-Terminal.git umgestellt.
+- Firmware: FW_NAME "ESP-Terminal", Geraetename (mDNS, Hotspot-Praefix,
+  OTA) "esp-terminal" -> esp-terminal.local, Hotspot esp-terminal-XXXX.
+  Web-Titel, API-Name und Testbild-Kopf ebenso.
+- Secrets-Praefix ESP_TERMINAL (platformio.ini, src/net.cpp), Kopfdatei
+  esp_terminal_secrets.h. Die gemeinsamen Passwortdateien unter
+  ~/bin/config/esp-flash gelten weiter; ein .netrc-Eintrag hiesse jetzt
+  esp_terminal-ota / -web.
+- tools/project_id.conf (PROJEKT_NAME/MUSTER, WLAN_PRAEFIX), README,
+  CLAUDE.md, TODO-Kopf.
+- Bewusst NICHT umbenannt: der NVS-Namensraum "vt100" (sonst gingen die
+  gespeicherten Einstellungen eines geflashten Geraets verloren), die
+  Emulation selbst (src/vt100.*, "VT100-Terminal" als Beschreibung) und
+  der woertlich zitierte Nutzerdialog in TODO Punkt 2.
+- Ein Geraet mit alter Firmware meldet sich bis zum naechsten Flashen
+  weiter als esp-vt100.local; der erste OTA-Upload muss deshalb mit
+  --upload-port esp-vt100.local (oder per USB) laufen.
+
+Verifikation: pio run -e jc3248w535c SUCCESS (RAM 28,7 %, Flash 19,4 %;
+gebaut mit HOME im Scratchpad und Junction auf ~/git/esp/global, weil
+~/bin/claude/esp/global auf dem Entwicklungsrechner seit dem Umzug nach ~/git/esp fehlt),
+test/host/run.sh 164 Pruefungen, 0 Fehler. Am Geraet nicht geprueft
+(Board verliehen).
+
+============================================================
+2026-12-17 09:18
+============================================================
+Bibliothek global ueber ${sysenv.HOME}/git/esp/global eingebunden statt ueber ~/bin/claude/esp.
+
+Prompt: "ja, emb_config_orte.py anpassen", danach "unter windows die
+junction verwenden und ggf notwendige Pfade anpassen"
+
+Die ESP-Projekte und global liegen jetzt im git-Repository
+github.com/JoergOstertag/esp (Klon ~/git/esp); unter ~/bin/claude/esp
+entfallen die Verweise. Die esp-Projekte binden global relativ ein
+(../global); ESP-Terminal ist ein eigenes Repository und nimmt auf
+Nutzerwunsch den Weg ueber die Junction: ${sysenv.HOME}/git/esp/global
+(lib_deps symlink://, extra_scripts pre:/post:). Unter Windows ist
+C:\cygwin64\home\jo\git eine Junction auf C:\git (vorher ein Cygwin-Link,
+dem das Windows-Python von pio nicht folgte), unter Linux ist ~/git/esp
+der Klon. Damit haengt der Build nicht mehr davon ab, wo ESP-Terminal
+selbst liegt. README nennt die Voraussetzung und den Config-Ort
+~/bin/config/esp-flash/, CLAUDE.md und die Kopfkommentare von src/net.h
+und src/web.h den neuen Ort.
+
+Die eigentliche Anpassung von emb_config_orte.py (Passwortdateien unter
+~/bin/config/esp-flash finden) steckt schon in esp-Commit 3c6fe16 einer
+anderen Sitzung; hier war nichts mehr daran zu aendern.
+
+============================================================
+2026-12-19 12:00
+============================================================
+Hinweis: Parallelzweig claude/affectionate-faraday-jg5kzm.
+
+Nach 0.2.0 entstand in einer Cloud-Sitzung ein zweiter Zweig, unabhaengig
+von main (0.3.0 BLE ... 0.6.0 Verlauf). Seine Eintraege folgen hier
+unveraendert, nur mit "Parallelzweig" vor der Nummer, weil 0.3.0 und 0.4.0
+dort etwas anderes bedeuten als hier. Die Aussagen darin beziehen sich auf
+den damaligen Stand des Zweigs (eigenes WLAN-Modul netz.cpp, "kein OTA",
+Konfigurationsseite ohne Anmeldung) -- das gilt seit dem Nachzug in 0.7.0
+nicht mehr, siehe dort.
+
 ============================================================
 2026-12-13 21:01
 ============================================================
-0.2.1: Befunde aus Secret- und Logik-Check behoben.
+Parallelzweig 0.2.1: Befunde aus Secret- und Logik-Check behoben.
 
 Prompt: "mache einen secret und logik check" / "ja, alles beheben und pushen"
 
@@ -146,7 +453,7 @@ Verifikation:
 ============================================================
 2026-12-14 06:30
 ============================================================
-0.2.2: Komplett-Check (Secrets, ganzer Quelltext, Doku, Werkzeuge).
+Parallelzweig 0.2.2: Komplett-Check (Secrets, ganzer Quelltext, Doku, Werkzeuge).
 
 Prompt: "Mache den Komplett Check"
 
@@ -187,7 +494,7 @@ Verifikation:
 ============================================================
 2026-12-14 07:11
 ============================================================
-0.2.3: verwendetes Board genau benannt; RS232-Adapter mit Schaltplan und
+Parallelzweig 0.2.3: verwendetes Board genau benannt; RS232-Adapter mit Schaltplan und
 Bauanleitung.
 
 Prompt: "referenziere im Projekt auch das genaue Display das verwendet wurde. Außerdem mache Schaltpläne und Bauanleitung für den RS232 Adapter"
@@ -228,7 +535,7 @@ Verifikation:
 ============================================================
 2026-12-14 11:51
 ============================================================
-0.3.0: weitere Terminal-Emulationen, in historischer Reihenfolge begonnen.
+Parallelzweig 0.3.0: weitere Terminal-Emulationen, in historischer Reihenfolge begonnen.
 
 Prompt: "Bitte auch alle anderen gängigen Terminal Emulationen dazu implementieren. Anfangen in historischer Reihenfolge."
 
@@ -265,7 +572,7 @@ Verifikation:
 ============================================================
 2026-12-14 20:00
 ============================================================
-0.4.0: Telnet ueber WLAN als zweite Quelle, Konfigurationsseite im Browser.
+Parallelzweig 0.4.0: Telnet ueber WLAN als zweite Quelle, Konfigurationsseite im Browser.
 
 Prompt: "Implementiere die zusätzliche Möglichkeit per tcp eine telnet verbindung zu machen und das im Terminal anzuzeigen. Auf der COnfi Seite soll die IP und der Port einstellbar sein."
 
@@ -308,3 +615,67 @@ Verifikation:
   Arduino_GFX 1.6.0, -Wall -Wextra, Standard- und P3-Variante): ohne
   Warnungen. Nur uebersetzt (-c), nicht gelinkt; nicht mit pio gebaut,
   nicht auf dem Board gelaufen.
+
+============================================================
+2026-12-19 13:00
+============================================================
+0.7.0: Parallelzweig nachgezogen -- Emulationen, Telnet, RS232-Adapter und
+die Befunde der Checks auf dem Stand von main.
+
+Prompt: "gleiche ab was in https://github.com/JoergOstertag/ESP-Terminal och fehlt und ziehe das nach"
+
+Als Merge von main in den Zweig claude/affectionate-faraday-jg5kzm (beide
+Historien bleiben erhalten). Uebernommen aus dem Parallelzweig:
+- 0.2.1/0.2.2 (Secret-, Logik-, Komplett-Check): DECSTBM begrenzt statt
+  verworfen, CHT begrenzt, ungueltiges UTF-8 -> '?', SGR-Doppelpunktform,
+  CNL/CPL am Rollbereich, NVS-Pruefung der Baudrate, Anzeige ohne PSRAM,
+  Konsole entfernt Leerzeichen, Info-Zeilen umbrochen, Steckerbild.
+- 0.2.3: doc/rs232/ (Schaltplan, Verdrahtung, Bauanleitung MAX3232),
+  tools/rs232_zeichnungen.py, Umgebung jc3248w535c_p3 (Terminal an P3/P4),
+  Abschnitt "Verwendete Hardware" im README.
+- 0.3.0: Emulationen Glass-TTY, VT52 (auch VT52-Modus des VT100), ADM-3A,
+  Hazeltine 1500 (src/emulationen.cpp), Konsole "emulation", Testbild je
+  Emulation, NVS-Schluessel "emu".
+- 0.4.0: Telnet-Protokoll src/telnet.{h,cpp} (Arduino-frei, 32 Tests).
+
+Angepasst an main statt uebernommen:
+- Das eigene WLAN-Modul des Parallelzweigs (netz.cpp: Station,
+  Zugangspunkt mit Zufallspasswort, eigene Konfigurationsseite ohne
+  Anmeldung, Konsole wlan-ssid/wlan-passwort) entfaellt: WLAN, Hotspot,
+  mDNS und Weboberflaeche kommen aus net.cpp/web.cpp (global).
+- Neu src/telnet_client.{h,cpp}: nur der Telnet-Client (Aufbau im eigenen
+  Task, automatisch wiederverbinden 5 s .. 2 min, Abbruch erkennen,
+  Meldungen "[Telnet: ...]", TERMINAL-TYPE aus der Emulation, NAWS bei
+  Zeilen-/Emulationswechsel). Ziel im NVS (tn_host, tn_port, tn_auto).
+- Weboberflaeche: Abschnitt "Telnet" auf der Startseite (Server/IP, Port,
+  automatisch; Speichern und verbinden / Nur speichern / Trennen), POST
+  /telnet mit Zugangsregel und CSRF-Token wie die anderen Formulare.
+- Quelle umschalten in uart_term.cpp: steht Telnet, gehen uartSenden()
+  (Terminal-Antworten) und uartEingabe() (BLE-Tastatur, Konsole, Web) an
+  den Server; lokales Echo zusaetzlich, wenn der Server nicht echot; der
+  UART wird geleert und als "verworfen (Telnet)" gezaehlt (eigener Zaehler
+  neben dem XOFF-"verworfen").
+- Einstellungsliste (konfig.cpp): neuer erster Eintrag "Emulation" fuer
+  Display-Seite und "einst"; die Display-Seite hat jetzt 12 Zeilen zu 24 px
+  (vorher 11 zu 26 -- eine zwoelfte haette die Fusszeile ueberdeckt).
+- BLE-Tastatur (tasten.cpp): Cursor-, Pos1-, Entf- und F-Tasten senden je
+  Emulation deren Codes (VT52 ESC A..D/ESC P..S, ADM-3A ^K^J^L^H^^,
+  Hazeltine ~^L ~^K ^P ^H ~^R, TTY nichts); 17 neue Host-Pruefungen,
+  darunter ein Rundweg Taste -> Parser -> Cursor je Emulation.
+- Startzeile, info und Info-Seite: Emulation und Telnet-Zustand.
+
+Behoben (beim Zusammenfuehren gefunden):
+- uartPumpe() zaehlte mit XON/XOFF jedes herausgenommene XON/XOFF-Byte
+  doppelt in "empfangen" (einmal sofort, einmal ueber "gesamt").
+- konfigSetzen() liess Baudraten ab 50 zu, das Laden aus dem NVS aber erst
+  ab 300: "einst baud 110" galt bis zum Neustart und fiel dann still auf
+  115200 zurueck. Jetzt beide VT_BAUD_MIN..VT_BAUD_MAX.
+
+Verifikation:
+- test/host/run.sh: 279 + 32 Pruefungen, 0 Fehler; Steckerseite beider
+  Varianten ohne Ueberlappung; doc/stecker.svg und doc/rs232/*.svg aktuell.
+- Alle src/*.cpp mit xtensa-esp32s3-elf-g++ 8.4.0 gegen Arduino-Kern
+  2.0.17, global (Stand main), Arduino_GFX 1.6.0, NimBLE-Arduino 2.6.0 und
+  QRCode uebersetzt, -Wall -Wextra, Standard- und P3-Variante: ohne
+  Warnungen. Nur -c, nicht gelinkt; nicht mit pio gebaut, nicht geflasht
+  (Board verliehen).
